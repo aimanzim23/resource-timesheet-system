@@ -19,7 +19,7 @@ The owner (Aiman) must be able to explain every line in the interview. Teaching 
 5. **Commit gate.** Each phase ends with a git commit. Suggest the message and let Aiman run it. Use small commits with meaningful messages, because the history is part of the assessment.
 6. **Keep scope tight.** Optional extras (Docker, Redis, Celery, JWT, React, Swagger) are out of scope unless time is left over at the end. The brief says a smaller, well-explained solution beats a bigger one.
 7. **Business rules live in one place.** Template views and API views must both call the same service functions. Never copy a rule into a view.
-8. **Windows + PowerShell.** Give commands in PowerShell syntax (`.venv\Scripts\Activate.ps1`, not `source`).
+8. **macOS + zsh.** Give commands in zsh syntax (`source .venv/bin/activate`). Python 3.12 venv in `.venv/`.
 9. **No secrets in git.** Secrets come from environment variables (`.env`, gitignored). Provide `.env.example`.
 10. **Track time.** Log the hours spent per phase in the progress table below. If we pass 8h, cut scope (see "Cut list").
 
@@ -54,6 +54,10 @@ These are recommendations. Aiman confirms or changes each one and records it in 
 | D7 | Permissions | `accounts/permissions.py` helpers plus DRF permission classes that wrap the same checks | One source of truth for "who can do what". |
 | D8 | API auth | DRF `TokenAuthentication` (simple, explainable). Mention JWT/OAuth2 as the production path | Fewer moving parts than JWT. Honest about the limits (no expiry by default). |
 | D9 | Template UI | Bootstrap 5 via CDN, base template plus per-role dashboards | Responsive with minimal effort. |
+| D10 | Login required | Django 5.1+ `LoginRequiredMiddleware` (login required by default, opt out with `@login_not_required`). API views opt out and let DRF return 401. | Fails closed: a forgotten view is protected, not exposed. |
+| D11 | 403 vs 404 | 403 when the *role* is wrong. 404 when the *object* is outside the user's scope (lookups go through scoped selectors). | A 403 on an object confirms the id exists; a 404 reveals nothing. |
+| D12 | Style guide | Services/selectors pattern inspired by the HackSoft Django Styleguide, adapted to project size. Not a full match (naming, no BaseModel, no factories). | Be honest about the differences in the README. |
+| D13 | Database | PostgreSQL via `DATABASE_URL` (SQLite only as fallback). Env vars use the `DJANGO_*` prefix. `python-dotenv` loads `.env`. | Real concurrency and row locking. |
 
 ---
 
@@ -101,8 +105,8 @@ Time budget totals about 9.5h, which leaves slack under the 10h cap.
 
 | Phase | Name | Budget | Actual | Done |
 |---|---|---|---|---|
-| 0 | Setup and foundations | 0.5h | | ☐ |
-| 1 | Data model | 1.25h | | ☐ |
+| 0 | Setup and foundations | 0.5h | | ☑ |
+| 1 | Data model | 1.25h | | ☑ |
 | 2 | Auth and permissions | 1h | | ☐ |
 | 3 | Slice: consultant submits timesheet | 1.25h | | ☐ |
 | 4 | Slice: PM assigns and reviews | 1.25h | | ☐ |
@@ -179,7 +183,7 @@ Time budget totals about 9.5h, which leaves slack under the 10h cap.
 2. Dashboard redirect: after login, send each role to its own landing page.
 3. `accounts/permissions.py`: small pure functions, for example `is_admin(user)`, `is_pm(user)`, `is_consultant(user)`, `can_manage_project(user, project)`, `can_review_timesheet(user, timesheet)`, `can_submit_for_project(user, project)`.
 4. A reusable role-check mixin for class-based views (for example `RoleRequiredMixin`) that returns 403, not a redirect loop.
-5. Make login required by default for the whole site (middleware or mixin on every view). Explain the choice.
+5. Make login required by default with `django.contrib.auth.middleware.LoginRequiredMiddleware` (D10). Explain why fail-closed matters, and why API views must opt out.
 
 **Concepts Claude must teach**
 - Authentication vs authorization.
@@ -320,7 +324,7 @@ Time budget totals about 9.5h, which leaves slack under the 10h cap.
 
 **Recommended set**
 1. Consultant can't submit a timesheet to an unassigned project (service).
-2. PM can't approve a timesheet on a project they don't manage (web view, expects 403).
+2. PM can't approve a timesheet on a project they don't manage (web view, expects 404 per D11, because the project is outside their scoped queryset).
 3. Approve and reject state transitions: an approved timesheet can't be changed; reject requires a comment.
 4. A consultant can't see another consultant's timesheets (isolation).
 5. API: unauthenticated 401, invalid payload 400, valid submit 201 (one test class using `APIClient`).
