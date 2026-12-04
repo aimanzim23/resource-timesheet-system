@@ -1,0 +1,8 @@
+.env
+db.sqlite3
+.venv/
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+INTERVIEW_QA.md
