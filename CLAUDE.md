@@ -58,6 +58,10 @@ These are recommendations. Aiman confirms or changes each one and records it in 
 | D11 | 403 vs 404 | 403 when the *role* is wrong. 404 when the *object* is outside the user's scope (lookups go through scoped selectors). | A 403 on an object confirms the id exists; a 404 reveals nothing. |
 | D12 | Style guide | Services/selectors pattern inspired by the HackSoft Django Styleguide, adapted to project size. Not a full match (naming, no BaseModel, no factories). | Be honest about the differences in the README. |
 | D13 | Database | PostgreSQL via `DATABASE_URL` (SQLite only as fallback). Env vars use the `DJANGO_*` prefix. `python-dotenv` loads `.env`. | Real concurrency and row locking. |
+| D14 | Concurrency on review | `select_for_update(of=("self",))` inside `transaction.atomic()` (pessimistic). Verified by a threaded test that fails without the lock. | Two PMs approving at once must not both succeed. Simpler to explain than a version column. SQLite ignores the lock, so the real guarantee needs PostgreSQL. |
+| D15 | Error convention in services | `PermissionDenied` = the actor is not allowed (403). `BusinessRuleError(code=...)` = the action is invalid now (form error / 400-409). | One mapping for web and API. Views also scope lookups (404); services are the second layer. |
+| D16 | Assignment rules | Duplicate active assignment is rejected (`already_assigned`); a deactivated one is re-activated; unassign is a soft deactivation. Cannot assign to a closed project. | Surfaces UI mistakes; keeps history; respects the (project, consultant) unique constraint. |
+| D17 | Review comments | Reject requires a comment (service plus DB constraint). Approve comment is optional. | The consultant needs to know what to fix. |
 
 ---
 
