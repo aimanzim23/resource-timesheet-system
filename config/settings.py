@@ -149,7 +149,9 @@ AUTH_PASSWORD_VALIDATORS = [
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+# Business time zone. Timestamps are still stored in UTC (USE_TZ = True); this only
+# decides what "today" means and how times are displayed.
+TIME_ZONE = 'Asia/Kuala_Lumpur'
 
 USE_I18N = True
 
