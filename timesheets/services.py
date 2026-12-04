@@ -15,7 +15,10 @@ from .models import Timesheet
 from .selectors import projects_for_consultant
 
 
-def submit_timesheet(*, consultant, project, work_date, hours, description=""):
+def _check_submission_rules(*, consultant, project, work_date, exclude_pk=None):
+    """The rules every submission must pass, shared by submit and resubmit so they
+    are written once. `exclude_pk` is the timesheet being edited (it must not
+    count as its own duplicate)."""
     if not permissions.is_consultant(consultant):
         raise BusinessRuleError(
             "Only consultants can submit timesheets.", code="not_a_consultant"
@@ -35,14 +38,24 @@ def submit_timesheet(*, consultant, project, work_date, hours, description=""):
             "You cannot submit hours for a future date.", code="future_date"
         )
 
-    already_submitted = Timesheet.objects.filter(
+    duplicates = Timesheet.objects.filter(
         consultant=consultant, project=project, work_date=work_date
-    ).exists()
-    if already_submitted:
-        raise BusinessRuleError(
-            "You already have a timesheet for this project and date.",
-            code="duplicate_entry",
-        )
+    )
+    if exclude_pk is not None:
+        duplicates = duplicates.exclude(pk=exclude_pk)
+    if duplicates.exists():
+        raise _duplicate_error()
+
+
+def _duplicate_error():
+    return BusinessRuleError(
+        "You already have a timesheet for this project and date.",
+        code="duplicate_entry",
+    )
+
+
+def submit_timesheet(*, consultant, project, work_date, hours, description=""):
+    _check_submission_rules(consultant=consultant, project=project, work_date=work_date)
 
     timesheet = Timesheet(
         consultant=consultant,
@@ -61,20 +74,66 @@ def submit_timesheet(*, consultant, project, work_date, hours, description=""):
         with transaction.atomic():
             timesheet.save()
     except IntegrityError:
-        # Two requests passed the exists() check at the same moment; the unique
+        # Two requests passed the duplicate check at the same moment; the unique
         # constraint stopped the second one.
-        raise BusinessRuleError(
-            "You already have a timesheet for this project and date.",
-            code="duplicate_entry",
-        )
+        raise _duplicate_error()
     return timesheet
+
+
+def resubmit_timesheet(*, timesheet, consultant, project, work_date, hours, description=""):
+    """Correct a REJECTED timesheet and send it back for review.
+
+    Decisions:
+    - The same submission rules apply again (assignment, active project, no future
+      date, no duplicate), via the shared helper, so editing cannot be used to dodge
+      a rule.
+    - All review fields are cleared (reviewer, time, comment). The database
+      constraint requires a SUBMITTED timesheet to have no reviewer, and a stale
+      reason on a pending timesheet would mislead the PM. Trade-off: the old
+      rejection is lost without an audit log (a listed production improvement).
+    - Locked with select_for_update like review, so a resubmit cannot race a
+      review.
+    """
+    with transaction.atomic():
+        locked = Timesheet.objects.select_for_update().get(pk=timesheet.pk)
+
+        if locked.consultant_id != consultant.pk:
+            raise PermissionDenied("This is not your timesheet.")
+        if locked.status != Timesheet.Status.REJECTED:
+            raise BusinessRuleError(
+                "Only rejected timesheets can be edited and resubmitted.",
+                code="invalid_transition",
+            )
+        _check_submission_rules(
+            consultant=consultant,
+            project=project,
+            work_date=work_date,
+            exclude_pk=locked.pk,
+        )
+
+        locked.project = project
+        locked.work_date = work_date
+        locked.hours = hours
+        locked.description = description.strip()
+        locked.status = Timesheet.Status.SUBMITTED
+        locked.submitted_at = timezone.now()
+        locked.reviewed_by = None
+        locked.reviewed_at = None
+        locked.review_comment = ""
+        locked.full_clean()
+        try:
+            with transaction.atomic():
+                locked.save()
+        except IntegrityError:
+            raise _duplicate_error()
+    return locked
 
 
 # --- Review (approve / reject) ------------------------------------------------
 #
 # State machine (only these moves are legal):
 #   SUBMITTED -> APPROVED          (final: approved timesheets are locked)
-#   SUBMITTED -> REJECTED -> SUBMITTED   (resubmit, added later)
+#   SUBMITTED -> REJECTED -> SUBMITTED   (resubmit_timesheet, above)
 #
 # Decision: pessimistic locking. Two PMs clicking at the same moment would both
 # read SUBMITTED and the second write would silently overwrite the first

@@ -7,7 +7,7 @@
   </div>
   {% if timesheets %}
     <div class="card"><table class="table mb-0">
-      <thead><tr><th>Date</th><th>Project</th><th>Hours</th><th>Status</th><th>Review comment</th></tr></thead>
+      <thead><tr><th>Date</th><th>Project</th><th>Hours</th><th>Status</th><th>Review comment</th><th></th></tr></thead>
       <tbody>
         {% for t in timesheets %}
           <tr>
@@ -16,6 +16,7 @@
             <td>{{ t.hours }}</td>
             <td><span class="badge text-bg-{% if t.status == 'APPROVED' %}success{% elif t.status == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ t.get_status_display }}</span></td>
             <td>{{ t.review_comment }}</td>
+            <td class="text-end">{% if t.status == 'REJECTED' %}<a class="btn btn-sm btn-outline-primary" href="{% url 'timesheet_resubmit' t.pk %}">Edit &amp; resubmit</a>{% endif %}</td>
           </tr>
         {% endfor %}
       </tbody>

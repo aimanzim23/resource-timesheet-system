@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse_lazy
+from django.utils.functional import cached_property
 from django.views import View
 from django.views.generic import FormView, ListView
 
@@ -14,7 +15,13 @@ from .selectors import (
     timesheets_for_consultant,
     timesheets_for_manager,
 )
-from .services import approve_timesheet, reject_timesheet, submit_timesheet
+from .models import Timesheet
+from .services import (
+    approve_timesheet,
+    reject_timesheet,
+    resubmit_timesheet,
+    submit_timesheet,
+)
 
 
 class ConsultantHomeView(RoleRequiredMixin, ListView):
@@ -56,6 +63,50 @@ class TimesheetCreateView(RoleRequiredMixin, FormView):
             form.add_error(None, error.message)
             return self.form_invalid(form)
         messages.success(self.request, "Timesheet submitted.")
+        return super().form_valid(form)
+
+
+class TimesheetResubmitView(RoleRequiredMixin, FormView):
+    """Edit a rejected timesheet and send it back for review."""
+
+    template_name = "timesheets/timesheet_form.html"
+    form_class = TimesheetForm
+    success_url = reverse_lazy("timesheet_list")
+    allowed_roles = [User.Role.CONSULTANT]
+
+    @cached_property
+    def timesheet(self):
+        # Scoped lookup: someone else's timesheet is not found (404).
+        return get_object_or_404(
+            timesheets_for_consultant(self.request.user), pk=self.kwargs["pk"]
+        )
+
+    def get(self, request, *args, **kwargs):
+        if self.timesheet.status != Timesheet.Status.REJECTED:
+            messages.error(request, "Only rejected timesheets can be edited and resubmitted.")
+            return redirect("timesheet_list")
+        return super().get(request, *args, **kwargs)
+
+    def get_form_kwargs(self):
+        kwargs = super().get_form_kwargs()
+        kwargs["user"] = self.request.user
+        kwargs["instance"] = self.timesheet  # pre-fills the form
+        return kwargs
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context["timesheet"] = self.timesheet
+        return context
+
+    def form_valid(self, form):
+        try:
+            resubmit_timesheet(
+                timesheet=self.timesheet, consultant=self.request.user, **form.cleaned_data
+            )
+        except BusinessRuleError as error:
+            form.add_error(None, error.message)
+            return self.form_invalid(form)
+        messages.success(self.request, "Timesheet resubmitted.")
         return super().form_valid(form)
 
 
