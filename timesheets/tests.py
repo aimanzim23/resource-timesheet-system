@@ -1,8 +1,11 @@
+import threading
 from datetime import date, timedelta
 from decimal import Decimal
+from unittest import skipUnless
 
-from django.core.exceptions import ValidationError
-from django.test import TestCase
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import connection
+from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -11,8 +14,8 @@ from config.exceptions import BusinessRuleError
 from projects.models import Assignment, Project
 
 from .models import Timesheet
-from .selectors import timesheets_for_consultant
-from .services import submit_timesheet
+from .selectors import timesheets_for_consultant, timesheets_for_manager
+from .services import approve_timesheet, reject_timesheet, submit_timesheet
 
 
 class TimesheetTestBase(TestCase):
@@ -148,3 +151,120 @@ class ConsultantViewTests(TimesheetTestBase):
         for name in ("timesheet_list", "timesheet_create", "consultant_home"):
             with self.subTest(page=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 403)
+
+
+class ReviewServiceTests(TimesheetTestBase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.other_pm = User.objects.create_user(
+            "pm2", password="pw", role=User.Role.PROJECT_MANAGER
+        )
+
+    def setUp(self):
+        self.timesheet = self.submit()
+
+    def test_manager_can_approve(self):
+        result = approve_timesheet(timesheet=self.timesheet, reviewer=self.pm)
+        self.assertEqual(result.status, Timesheet.Status.APPROVED)
+        self.assertEqual(result.reviewed_by, self.pm)
+        self.assertIsNotNone(result.reviewed_at)
+
+    def test_manager_can_reject_with_a_reason(self):
+        result = reject_timesheet(
+            timesheet=self.timesheet, reviewer=self.pm, comment="Wrong project"
+        )
+        self.assertEqual(result.status, Timesheet.Status.REJECTED)
+        self.assertEqual(result.review_comment, "Wrong project")
+
+    def test_reject_requires_a_comment(self):
+        for comment in ("", "   "):
+            with self.subTest(comment=comment):
+                with self.assertRaises(BusinessRuleError) as ctx:
+                    reject_timesheet(timesheet=self.timesheet, reviewer=self.pm, comment=comment)
+                self.assertEqual(ctx.exception.code, "comment_required")
+        self.timesheet.refresh_from_db()
+        self.assertEqual(self.timesheet.status, Timesheet.Status.SUBMITTED)
+
+    def test_pm_of_another_project_cannot_review(self):
+        for action in (
+            lambda: approve_timesheet(timesheet=self.timesheet, reviewer=self.other_pm),
+            lambda: reject_timesheet(timesheet=self.timesheet, reviewer=self.other_pm, comment="no"),
+        ):
+            with self.assertRaises(PermissionDenied):
+                action()
+        self.timesheet.refresh_from_db()
+        self.assertEqual(self.timesheet.status, Timesheet.Status.SUBMITTED)
+        self.assertIsNone(self.timesheet.reviewed_by)
+
+    def test_consultant_cannot_approve_their_own_timesheet(self):
+        with self.assertRaises(PermissionDenied):
+            approve_timesheet(timesheet=self.timesheet, reviewer=self.consultant)
+
+    def test_approved_timesheet_cannot_be_approved_or_rejected_again(self):
+        approve_timesheet(timesheet=self.timesheet, reviewer=self.pm)
+        for action in (
+            lambda: approve_timesheet(timesheet=self.timesheet, reviewer=self.pm),
+            lambda: reject_timesheet(timesheet=self.timesheet, reviewer=self.pm, comment="oops"),
+        ):
+            with self.assertRaises(BusinessRuleError) as ctx:
+                action()
+            self.assertEqual(ctx.exception.code, "invalid_transition")
+        self.timesheet.refresh_from_db()
+        self.assertEqual(self.timesheet.status, Timesheet.Status.APPROVED)
+
+    def test_rejected_timesheet_cannot_be_approved_directly(self):
+        reject_timesheet(timesheet=self.timesheet, reviewer=self.pm, comment="Fix it")
+        with self.assertRaises(BusinessRuleError) as ctx:
+            approve_timesheet(timesheet=self.timesheet, reviewer=self.pm)
+        self.assertEqual(ctx.exception.code, "invalid_transition")
+
+    def test_pm_selector_only_returns_their_projects_timesheets(self):
+        self.assertEqual(list(timesheets_for_manager(self.pm)), [self.timesheet])
+        self.assertEqual(list(timesheets_for_manager(self.other_pm)), [])
+
+
+@skipUnless(connection.vendor == "postgresql", "row locks need PostgreSQL")
+class ConcurrentReviewTests(TransactionTestCase):
+    """Two PMs approve at the same moment: exactly one may win.
+
+    TransactionTestCase (not TestCase) because each thread has its own database
+    connection and must see committed data.
+    """
+
+    def test_two_simultaneous_approvals_only_one_wins(self):
+        pm = User.objects.create_user("pm", role=User.Role.PROJECT_MANAGER)
+        consultant = User.objects.create_user("cons", role=User.Role.CONSULTANT)
+        project = Project.objects.create(
+            name="Alpha", code="PRJ-1", manager=pm, start_date=date(2026, 1, 1)
+        )
+        Assignment.objects.create(project=project, consultant=consultant)
+        timesheet = submit_timesheet(
+            consultant=consultant,
+            project=project,
+            work_date=timezone.localdate(),
+            hours=Decimal("8"),
+        )
+
+        barrier = threading.Barrier(2)
+        results = []
+
+        def worker():
+            try:
+                barrier.wait()  # release both threads together
+                approve_timesheet(timesheet=timesheet, reviewer=pm)
+                results.append("approved")
+            except BusinessRuleError as error:
+                results.append(error.code)
+            except Exception as error:  # make unexpected failures visible
+                results.append(repr(error))
+            finally:
+                connection.close()
+
+        threads = [threading.Thread(target=worker) for _ in range(2)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+
+        self.assertCountEqual(results, ["approved", "invalid_transition"])
