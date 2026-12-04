@@ -5,7 +5,7 @@ from unittest import skipUnless
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
-from django.test import TestCase, TransactionTestCase
+from django.test import Client, TestCase, TransactionTestCase
 from django.urls import reverse
 from django.utils import timezone
 
@@ -222,6 +222,81 @@ class ReviewServiceTests(TimesheetTestBase):
     def test_pm_selector_only_returns_their_projects_timesheets(self):
         self.assertEqual(list(timesheets_for_manager(self.pm)), [self.timesheet])
         self.assertEqual(list(timesheets_for_manager(self.other_pm)), [])
+
+
+class ReviewViewTests(TimesheetTestBase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.other_pm = User.objects.create_user("pm2", password="pw", role=User.Role.PROJECT_MANAGER)
+
+    def setUp(self):
+        self.timesheet = self.submit()
+        self.approve_url = reverse("timesheet_approve", args=[self.timesheet.pk])
+        self.reject_url = reverse("timesheet_reject", args=[self.timesheet.pk])
+
+    def status(self):
+        self.timesheet.refresh_from_db()
+        return self.timesheet.status
+
+    def test_pm_approves_with_a_post(self):
+        self.client.force_login(self.pm)
+        response = self.client.post(self.approve_url, follow=True)
+        self.assertContains(response, "Timesheet approved.")
+        self.assertEqual(self.status(), Timesheet.Status.APPROVED)
+
+    def test_pm_rejects_with_a_reason(self):
+        self.client.force_login(self.pm)
+        self.client.post(self.reject_url, {"comment": "Wrong project"})
+        self.assertEqual(self.status(), Timesheet.Status.REJECTED)
+        self.timesheet.refresh_from_db()
+        self.assertEqual(self.timesheet.review_comment, "Wrong project")
+
+    def test_reject_without_a_reason_shows_an_error_and_changes_nothing(self):
+        self.client.force_login(self.pm)
+        response = self.client.post(self.reject_url, {"comment": "  "}, follow=True)
+        self.assertContains(response, "A reason is required")
+        self.assertEqual(self.status(), Timesheet.Status.SUBMITTED)
+
+    def test_pm_cannot_review_another_pms_timesheet(self):
+        """The Phase 7 headline test: expects 404 per D11 (outside their scope)."""
+        self.client.force_login(self.other_pm)
+        for url in (self.approve_url, self.reject_url):
+            self.assertEqual(self.client.post(url, {"comment": "x"}).status_code, 404)
+        self.assertEqual(self.status(), Timesheet.Status.SUBMITTED)
+
+    def test_consultant_cannot_approve_through_the_web(self):
+        self.client.force_login(self.consultant)
+        self.assertEqual(self.client.post(self.approve_url).status_code, 403)
+        self.assertEqual(self.status(), Timesheet.Status.SUBMITTED)
+
+    def test_approving_twice_shows_an_error_and_keeps_the_first_review(self):
+        self.client.force_login(self.pm)
+        self.client.post(self.approve_url)
+        response = self.client.post(self.approve_url, follow=True)
+        self.assertContains(response, "Only submitted timesheets can be reviewed")
+        self.assertEqual(self.status(), Timesheet.Status.APPROVED)
+
+    def test_review_urls_reject_get(self):
+        """Approve is a POST: a link, prefetch or crawler must not change data."""
+        self.client.force_login(self.pm)
+        for url in (self.approve_url, self.reject_url):
+            self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.status(), Timesheet.Status.SUBMITTED)
+
+    def test_post_without_csrf_token_is_refused(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.pm)
+        self.assertEqual(client.post(self.approve_url).status_code, 403)
+        self.assertEqual(self.status(), Timesheet.Status.SUBMITTED)
+
+    def test_project_page_shows_pending_then_reviewed(self):
+        self.client.force_login(self.pm)
+        page = reverse("project_detail", args=[self.project.pk])
+        self.assertEqual(len(self.client.get(page).context["pending"]), 1)
+        self.client.post(self.approve_url)
+        context = self.client.get(page).context
+        self.assertEqual((len(context["pending"]), len(context["reviewed"])), (0, 1))
 
 
 @skipUnless(connection.vendor == "postgresql", "row locks need PostgreSQL")
