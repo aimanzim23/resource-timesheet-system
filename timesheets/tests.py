@@ -15,7 +15,7 @@ from projects.models import Assignment, Project
 
 from .models import Timesheet
 from .selectors import timesheets_for_consultant, timesheets_for_manager
-from .services import approve_timesheet, reject_timesheet, submit_timesheet
+from .services import approve_timesheet, reject_timesheet, resubmit_timesheet, submit_timesheet
 
 
 class TimesheetTestBase(TestCase):
@@ -297,6 +297,129 @@ class ReviewViewTests(TimesheetTestBase):
         self.client.post(self.approve_url)
         context = self.client.get(page).context
         self.assertEqual((len(context["pending"]), len(context["reviewed"])), (0, 1))
+
+
+class ResubmitServiceTests(TimesheetTestBase):
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.other_project = Project.objects.create(
+            name="Gamma", code="PRJ-3", manager=cls.pm, start_date=date(2026, 1, 1)
+        )
+        Assignment.objects.create(project=cls.other_project, consultant=cls.consultant)
+
+    def setUp(self):
+        self.timesheet = self.submit()
+        reject_timesheet(timesheet=self.timesheet, reviewer=self.pm, comment="Wrong project")
+
+    def resubmit(self, **overrides):
+        data = dict(
+            timesheet=self.timesheet,
+            consultant=self.consultant,
+            project=self.project,
+            work_date=self.today,
+            hours=Decimal("6"),
+            description="Fixed",
+        )
+        data.update(overrides)
+        return resubmit_timesheet(**data)
+
+    def test_resubmit_updates_fields_and_clears_every_review_field(self):
+        result = self.resubmit(project=self.other_project)
+        self.assertEqual(result.status, Timesheet.Status.SUBMITTED)
+        self.assertEqual((result.project, result.hours), (self.other_project, Decimal("6")))
+        self.assertIsNone(result.reviewed_by)
+        self.assertIsNone(result.reviewed_at)
+        self.assertEqual(result.review_comment, "")
+
+    def test_resubmitted_timesheet_can_be_approved_afterwards(self):
+        self.resubmit()
+        result = approve_timesheet(timesheet=self.timesheet, reviewer=self.pm)
+        self.assertEqual(result.status, Timesheet.Status.APPROVED)
+
+    def test_a_submitted_timesheet_cannot_be_resubmitted(self):
+        self.resubmit()  # back to SUBMITTED
+        with self.assertRaises(BusinessRuleError) as ctx:
+            self.resubmit()
+        self.assertEqual(ctx.exception.code, "invalid_transition")
+
+    def test_an_approved_timesheet_cannot_be_resubmitted(self):
+        self.resubmit()
+        approve_timesheet(timesheet=self.timesheet, reviewer=self.pm)
+        with self.assertRaises(BusinessRuleError) as ctx:
+            self.resubmit()
+        self.assertEqual(ctx.exception.code, "invalid_transition")
+
+    def test_another_consultant_cannot_resubmit_it(self):
+        with self.assertRaises(PermissionDenied):
+            self.resubmit(consultant=self.other_consultant)
+
+    def test_the_submission_rules_apply_again(self):
+        cases = {
+            "not_assigned": dict(project=self.unassigned_project),
+            "future_date": dict(work_date=self.today + timedelta(days=1)),
+        }
+        for code, overrides in cases.items():
+            with self.subTest(code=code):
+                with self.assertRaises(BusinessRuleError) as ctx:
+                    self.resubmit(**overrides)
+                self.assertEqual(ctx.exception.code, code)
+        self.timesheet.refresh_from_db()
+        self.assertEqual(self.timesheet.status, Timesheet.Status.REJECTED)
+
+    def test_cannot_move_onto_a_day_that_already_has_a_timesheet(self):
+        yesterday = self.today - timedelta(days=1)
+        self.submit(work_date=yesterday)
+        with self.assertRaises(BusinessRuleError) as ctx:
+            self.resubmit(work_date=yesterday)
+        self.assertEqual(ctx.exception.code, "duplicate_entry")
+
+    def test_keeping_the_same_day_is_not_a_duplicate_of_itself(self):
+        self.assertEqual(self.resubmit().work_date, self.today)
+
+
+class ResubmitViewTests(TimesheetTestBase):
+    def setUp(self):
+        self.timesheet = self.submit()
+        reject_timesheet(timesheet=self.timesheet, reviewer=self.pm, comment="Wrong hours")
+        self.url = reverse("timesheet_resubmit", args=[self.timesheet.pk])
+
+    def test_edit_page_shows_the_rejection_reason_and_prefills_the_form(self):
+        self.client.force_login(self.consultant)
+        response = self.client.get(self.url)
+        self.assertContains(response, "Wrong hours")
+        self.assertEqual(response.context["form"].initial["hours"], Decimal("8.00"))
+
+    def test_list_offers_the_edit_link_only_for_rejected_timesheets(self):
+        self.client.force_login(self.consultant)
+        self.assertContains(self.client.get(reverse("timesheet_list")), self.url)
+        resubmit_timesheet(
+            timesheet=self.timesheet, consultant=self.consultant, project=self.project,
+            work_date=self.today, hours=Decimal("8"),
+        )
+        self.assertNotContains(self.client.get(reverse("timesheet_list")), self.url)
+
+    def test_posting_the_form_resubmits(self):
+        self.client.force_login(self.consultant)
+        response = self.client.post(self.url, {
+            "project": self.project.pk, "work_date": self.today.isoformat(),
+            "hours": "6", "description": "Corrected",
+        })
+        self.assertRedirects(response, reverse("timesheet_list"))
+        self.timesheet.refresh_from_db()
+        self.assertEqual((self.timesheet.status, self.timesheet.hours), (Timesheet.Status.SUBMITTED, Decimal("6.00")))
+
+    def test_edit_page_for_a_non_rejected_timesheet_redirects_with_a_message(self):
+        pending = self.submit(work_date=self.today - timedelta(days=1))  # still SUBMITTED
+        self.client.force_login(self.consultant)
+        response = self.client.get(reverse("timesheet_resubmit", args=[pending.pk]), follow=True)
+        self.assertContains(response, "Only rejected timesheets can be edited")
+
+    def test_someone_elses_timesheet_is_a_404_and_a_pm_gets_403(self):
+        self.client.force_login(self.other_consultant)
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        self.client.force_login(self.pm)
+        self.assertEqual(self.client.get(self.url).status_code, 403)
 
 
 @skipUnless(connection.vendor == "postgresql", "row locks need PostgreSQL")
