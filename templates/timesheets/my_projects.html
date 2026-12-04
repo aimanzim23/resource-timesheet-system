@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My projects{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">My projects</h1>
+    <a class="btn btn-primary" href="{% url 'timesheet_create' %}">Submit timesheet</a>
+  </div>
+  {% if projects %}
+    <div class="card"><table class="table mb-0">
+      <thead><tr><th>Code</th><th>Name</th><th>Manager</th><th>Start</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for project in projects %}
+          <tr>
+            <td>{{ project.code }}</td>
+            <td>{{ project.name }}</td>
+            <td>{{ project.manager.get_full_name|default:project.manager.username }}</td>
+            <td>{{ project.start_date }}</td>
+            <td>{% if project.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Closed</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="text-muted">You are not assigned to any project yet.</p>
+  {% endif %}
+{% endblock %}

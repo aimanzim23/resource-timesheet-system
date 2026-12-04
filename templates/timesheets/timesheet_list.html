@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}My timesheets{% endblock %}
+{% block content %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">My timesheets</h1>
+    <a class="btn btn-primary" href="{% url 'timesheet_create' %}">Submit timesheet</a>
+  </div>
+  {% if timesheets %}
+    <div class="card"><table class="table mb-0">
+      <thead><tr><th>Date</th><th>Project</th><th>Hours</th><th>Status</th><th>Review comment</th></tr></thead>
+      <tbody>
+        {% for t in timesheets %}
+          <tr>
+            <td>{{ t.work_date }}</td>
+            <td>{{ t.project.code }} - {{ t.project.name }}</td>
+            <td>{{ t.hours }}</td>
+            <td><span class="badge text-bg-{% if t.status == 'APPROVED' %}success{% elif t.status == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ t.get_status_display }}</span></td>
+            <td>{{ t.review_comment }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="text-muted">No timesheets yet.</p>
+  {% endif %}
+{% endblock %}

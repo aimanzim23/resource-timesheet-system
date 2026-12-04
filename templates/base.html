@@ -12,7 +12,14 @@
 <body class="bg-light">
   <nav class="navbar navbar-dark bg-dark mb-4">
     <div class="container">
-      <span class="navbar-brand">Timesheets</span>
+      <div class="d-flex align-items-center gap-3">
+        <a class="navbar-brand" href="{% url 'dashboard' %}">Timesheets</a>
+        {# Links are a convenience only. The views enforce roles on the server. #}
+        {% if user.role == "CONSULTANT" %}
+          <a class="nav-link text-light" href="{% url 'consultant_home' %}">My projects</a>
+          <a class="nav-link text-light" href="{% url 'timesheet_list' %}">My timesheets</a>
+        {% endif %}
+      </div>
       {% if user.is_authenticated %}
         <div class="d-flex align-items-center gap-3">
           <span class="text-light small">{{ user.get_full_name|default:user.username }} ({{ user.get_role_display }})</span>

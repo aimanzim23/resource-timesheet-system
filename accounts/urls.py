@@ -8,7 +8,6 @@ urlpatterns = [
     path("", views.dashboard, name="dashboard"),
     path("dashboard/admin/", views.AdminHomeView.as_view(), name="admin_home"),
     path("dashboard/pm/", views.PMHomeView.as_view(), name="pm_home"),
-    path("dashboard/consultant/", views.ConsultantHomeView.as_view(), name="consultant_home"),
     # The login page itself must be reachable without logging in, so it opts out
     # of the site-wide LoginRequiredMiddleware.
     path(
