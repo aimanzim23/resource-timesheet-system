@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}My projects{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-3">My projects</h1>
+  {% if projects %}
+    <div class="card"><table class="table table-hover mb-0">
+      <thead><tr><th>Code</th><th>Name</th><th>Status</th><th>Pending review</th><th></th></tr></thead>
+      <tbody>
+        {% for project in projects %}
+          <tr>
+            <td>{{ project.code }}</td>
+            <td>{{ project.name }}</td>
+            <td>{% if project.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Closed</span>{% endif %}</td>
+            <td>{% if project.pending_count %}<span class="badge text-bg-warning">{{ project.pending_count }}</span>{% else %}0{% endif %}</td>
+            <td class="text-end"><a class="btn btn-sm btn-primary" href="{% url 'project_detail' project.pk %}">Open</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table></div>
+  {% else %}
+    <p class="text-muted">You do not manage any project yet. An administrator assigns you as manager.</p>
+  {% endif %}
+{% endblock %}

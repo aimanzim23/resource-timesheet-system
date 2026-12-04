@@ -18,6 +18,8 @@
         {% if user.role == "CONSULTANT" %}
           <a class="nav-link text-light" href="{% url 'consultant_home' %}">My projects</a>
           <a class="nav-link text-light" href="{% url 'timesheet_list' %}">My timesheets</a>
+        {% elif user.role == "PROJECT_MANAGER" %}
+          <a class="nav-link text-light" href="{% url 'pm_home' %}">My projects</a>
         {% endif %}
       </div>
       {% if user.is_authenticated %}

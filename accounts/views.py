@@ -21,14 +21,8 @@ def dashboard(request):
     return redirect(ROLE_HOME[request.user.role])
 
 
-# Placeholder landing pages. The real pages arrive in Phases 4 and 5.
+# Placeholder landing pages. The real page arrives in Phase 5.
 class AdminHomeView(RoleRequiredMixin, TemplateView):
     template_name = "dashboards/placeholder.html"
     allowed_roles = [User.Role.ADMIN]
     extra_context = {"heading": "Administrator dashboard"}
-
-
-class PMHomeView(RoleRequiredMixin, TemplateView):
-    template_name = "dashboards/placeholder.html"
-    allowed_roles = [User.Role.PROJECT_MANAGER]
-    extra_context = {"heading": "Project manager dashboard"}
