@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Administration{% endblock %}
+{% block content %}
+  <h1 class="h3 mb-3">Administration</h1>
+  <div class="row g-3">
+    <div class="col-md-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5">Users</h2>
+        <p class="text-muted">Create consultants, project managers and administrators; change roles; reset passwords.</p>
+        <a class="btn btn-primary" href="{% url 'manage_users' %}">Manage users</a>
+      </div></div>
+    </div>
+    <div class="col-md-6">
+      <div class="card h-100"><div class="card-body">
+        <h2 class="h5">Projects</h2>
+        <p class="text-muted">Create projects, choose their manager, close or reopen them.</p>
+        <a class="btn btn-primary" href="{% url 'manage_projects' %}">Manage projects</a>
+      </div></div>
+    </div>
+  </div>
+{% endblock %}
