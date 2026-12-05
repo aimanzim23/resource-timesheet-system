@@ -1,5 +1,7 @@
 from django.core.exceptions import PermissionDenied
 
+from .models import User
+
 
 class RoleRequiredMixin:
     """Role-level gate for class-based views.
@@ -16,3 +18,9 @@ class RoleRequiredMixin:
         if not user.is_authenticated or user.role not in self.allowed_roles:
             raise PermissionDenied
         return super().dispatch(request, *args, **kwargs)
+
+
+class AdminRequiredMixin(RoleRequiredMixin):
+    """Only users with the ADMIN role. (Not Django's is_staff/is_superuser.)"""
+
+    allowed_roles = [User.Role.ADMIN]
