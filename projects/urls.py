@@ -11,4 +11,7 @@ urlpatterns = [
         views.UnassignConsultantView.as_view(),
         name="project_unassign",
     ),
+    path("manage/projects/", views.AdminProjectListView.as_view(), name="manage_projects"),
+    path("manage/projects/new/", views.AdminProjectCreateView.as_view(), name="project_create"),
+    path("manage/projects/<int:pk>/edit/", views.AdminProjectUpdateView.as_view(), name="project_edit"),
 ]

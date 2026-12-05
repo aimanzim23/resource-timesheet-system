@@ -2,15 +2,17 @@ from django.contrib import messages
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404, redirect
 from django.views import View
-from django.views.generic import DetailView, ListView
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from django.urls import reverse_lazy
 
-from accounts.mixins import RoleRequiredMixin
+from accounts.mixins import AdminRequiredMixin, RoleRequiredMixin
 from accounts.models import User
 from config.exceptions import BusinessRuleError
 from timesheets.models import Timesheet
 from timesheets.selectors import timesheets_for_manager
 
-from .forms import AssignConsultantForm
+from .forms import AssignConsultantForm, ProjectForm
+from .models import Project
 from .selectors import assignments_for_project, projects_for_manager
 from .services import assign_consultant, unassign_consultant
 
@@ -88,3 +90,33 @@ class UnassignConsultantView(PMRequiredMixin, View):
         except BusinessRuleError as error:
             messages.error(request, error.message)
         return redirect("project_detail", pk=project.pk)
+
+
+# ---- Administrator: manage projects (generic CRUD views) --------------------------
+
+class AdminProjectListView(AdminRequiredMixin, ListView):
+    template_name = "projects/admin_project_list.html"
+    context_object_name = "projects"
+    queryset = Project.objects.select_related("manager")
+
+
+class AdminProjectCreateView(AdminRequiredMixin, CreateView):
+    model = Project
+    form_class = ProjectForm
+    template_name = "projects/admin_project_form.html"
+    success_url = reverse_lazy("manage_projects")
+
+    def form_valid(self, form):
+        messages.success(self.request, "Project created.")
+        return super().form_valid(form)
+
+
+class AdminProjectUpdateView(AdminRequiredMixin, UpdateView):
+    model = Project
+    form_class = ProjectForm
+    template_name = "projects/admin_project_form.html"
+    success_url = reverse_lazy("manage_projects")
+
+    def form_valid(self, form):
+        messages.success(self.request, "Project updated.")
+        return super().form_valid(form)
