@@ -2,6 +2,7 @@ import threading
 from datetime import date, timedelta
 from decimal import Decimal
 from unittest import skipUnless
+from unittest.mock import patch
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection
@@ -82,6 +83,21 @@ class SubmitTimesheetServiceTests(TimesheetTestBase):
         self.submit()
         with self.assertRaises(BusinessRuleError) as ctx:
             self.submit(hours=Decimal("2"))
+        self.assertEqual(ctx.exception.code, "duplicate_entry")
+        self.assertEqual(Timesheet.objects.count(), 1)
+
+    def test_losing_the_duplicate_race_is_a_clean_duplicate_error(self):
+        # Two requests both pass every duplicate check (the service's pre-check and
+        # full_clean(), which also validates the unique constraint), then both
+        # insert. Those checks are switched off so the DATABASE unique constraint is
+        # what stops the second one. The IntegrityError must surface as the same
+        # clean error (not a 500) and leave no extra row.
+        self.submit()
+        with patch("timesheets.services._check_submission_rules"), patch.object(
+            Timesheet, "full_clean"
+        ):
+            with self.assertRaises(BusinessRuleError) as ctx:
+                self.submit(hours=Decimal("2"))
         self.assertEqual(ctx.exception.code, "duplicate_entry")
         self.assertEqual(Timesheet.objects.count(), 1)
 
@@ -373,6 +389,20 @@ class ResubmitServiceTests(TimesheetTestBase):
         with self.assertRaises(BusinessRuleError) as ctx:
             self.resubmit(work_date=yesterday)
         self.assertEqual(ctx.exception.code, "duplicate_entry")
+
+    def test_losing_the_duplicate_race_on_resubmit_changes_nothing(self):
+        yesterday = self.today - timedelta(days=1)
+        self.submit(work_date=yesterday)
+        with patch("timesheets.services._check_submission_rules"), patch.object(
+            Timesheet, "full_clean"
+        ):
+            with self.assertRaises(BusinessRuleError) as ctx:
+                self.resubmit(work_date=yesterday)
+        self.assertEqual(ctx.exception.code, "duplicate_entry")
+        self.timesheet.refresh_from_db()
+        # the whole resubmit rolled back: still rejected, still dated today
+        self.assertEqual(self.timesheet.status, Timesheet.Status.REJECTED)
+        self.assertEqual(self.timesheet.work_date, self.today)
 
     def test_keeping_the_same_day_is_not_a_duplicate_of_itself(self):
         self.assertEqual(self.resubmit().work_date, self.today)
