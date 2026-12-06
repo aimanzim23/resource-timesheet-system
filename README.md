@@ -1,194 +1,177 @@
 # Resource & Timesheet Management System
 
-A small system for a professional-services (accounting) firm. Administrators manage users and
-projects, project managers assign consultants and approve timesheets, consultants submit hours.
-It has a server-rendered web UI and a separate REST API, and both use **the same business-logic layer**.
+A Django app for a professional-services firm. Administrators manage users and projects, project managers
+assign consultants and review timesheets, and consultants log their hours. There is a server-rendered web UI
+and a separate REST API, and **both use the same business-logic layer**.
 
-- **Stack:** Python 3.12, Django 5.2, Django REST Framework 3.18, PostgreSQL (SQLite fallback), Bootstrap 5 via CDN plus one stylesheet.
-- **Architecture:** a one-page diagram is provided with the submission (separately from the repository). It shows the web UI and the API as two separate doors into one shared domain layer; the [code layout](#how-the-code-is-organised) section below describes the same structure in text.
+**Stack:** Python 3.12 · Django 5.2 · Django REST Framework 3.18 · PostgreSQL (SQLite fallback) · Bootstrap 5
 
-## Roles
+**Architecture diagram:** provided with the submission, separately from this repository.
 
-| Role | Can do |
-|---|---|
-| Administrator | Create and edit users and projects, reset passwords, close or reopen projects |
-| Project Manager | See own projects, assign or remove consultants, see project timesheets, approve or reject submitted timesheets |
-| Consultant | See assigned projects, submit timesheets, see own timesheets and their approval status, fix and resubmit a rejected one |
+## Quick start
 
-## Run it
-
-### Option A: Docker (nothing to install except Docker)
+### Option A: Docker
 
 ```bash
 docker compose up --build
 ```
 
-Open http://127.0.0.1:8000. The compose file starts PostgreSQL, applies migrations, loads the demo data
-and starts the server. `docker compose down -v` removes everything (including the database volume).
-If port 8000 is taken: `WEB_PORT=8001 docker compose up --build`.
+Open http://127.0.0.1:8000. This starts PostgreSQL, runs migrations and loads demo data.
+Stop with `docker compose down` (add `-v` to delete the database).
 
-### Option B: local virtual environment
-
-macOS / Linux:
+### Option B: local Python
 
 ```bash
+# macOS / Linux
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Windows PowerShell:
-
 ```powershell
+# Windows PowerShell
 py -3.12 -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-Edit `.env`: put any long random string in `DJANGO_SECRET_KEY`
-(`python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"`).
-For the quickest start, **delete the `DATABASE_URL` line**: the app then uses SQLite (`db.sqlite3`).
-To use PostgreSQL, create a database and keep `DATABASE_URL=postgres://user:password@localhost:5432/dbname`.
+In `.env`, set `DJANGO_SECRET_KEY` to any long random string. To use SQLite, delete the `DATABASE_URL` line;
+to use PostgreSQL, point it at your database. Then:
 
 ```bash
 python manage.py migrate
-python manage.py seed_demo      # demo data; safe to run twice; refuses to run when DEBUG is off
+python manage.py seed_demo     # demo data, safe to run twice
 python manage.py runserver
 ```
 
 Open http://127.0.0.1:8000.
 
-### Tests
+## Running the tests
 
 ```bash
-python manage.py test           # 143 tests
-docker compose exec web python manage.py test   # or inside Docker (while it runs), on PostgreSQL
+python manage.py test                              # local
+docker compose exec web python manage.py test      # inside Docker, while it runs
 ```
 
-On PostgreSQL the row-locking concurrency test really runs; on SQLite it is skipped (SQLite has no row locks).
-CI runs everything on PostgreSQL 17.
+143 tests. The row-locking concurrency test needs PostgreSQL and is skipped on SQLite.
+CI (GitHub Actions) runs the full suite on PostgreSQL 17 on every push.
 
 ## Demo accounts
 
-All demo users share the password **`demo-pass-123`** (demo only, set by `seed_demo`).
+Password for all: **`demo-pass-123`** (demo only).
 
-| Username | Name | Role |
+| Username | Role | Notes |
 |---|---|---|
-| `admin1` | Varys | Administrator |
-| `pm1` | Tyrion Lannister | Project Manager (Annual Audit, Bookkeeping) |
-| `pm2` | Daenerys Targaryen | Project Manager (Tax Return) |
-| `consultant1` | Jon Snow | Consultant |
-| `consultant2` | Arya Stark | Consultant |
-| `consultant3` | Samwell Tarly | Consultant |
+| `admin1` | Administrator | |
+| `pm1` | Project Manager | Manages AUD-IRONBANK and BOOK-WINTERFELL |
+| `pm2` | Project Manager | Manages TAX-LANNISTER |
+| `consultant1`, `consultant2`, `consultant3` | Consultant | Assigned to different projects |
 
-Try this: log in as `consultant1`, submit hours; log in as `pm1`, approve or reject them (a rejection needs a comment);
-back as `consultant1`, edit and resubmit the rejected one. Then log in as `pm2` and try to open one of `pm1`'s projects: you get a 404.
+**Try it:** log in as `consultant1` and submit hours → log in as `pm1` and approve or reject them
+(rejecting needs a comment) → back as `consultant1`, fix and resubmit. As `pm2`, opening a `pm1` project returns 404.
 
-## REST API (`/api/v1/`)
+## Features
 
-Authentication is a token in the `Authorization: Token <key>` header. Errors always have one shape:
-`{"error": {"code": "...", "message": "...", "details": {...}}}`.
+| Role | Can do |
+|---|---|
+| Administrator | Create and edit users and projects, reset passwords, close or reopen projects |
+| Project Manager | See own projects, assign or remove consultants, review timesheets (approve / reject) |
+| Consultant | See assigned projects, submit timesheets, track their status, fix and resubmit rejected ones |
+
+## REST API
+
+Base path `/api/v1/`. Authenticate with a token in the `Authorization: Token <key>` header.
+
+| Method and path | Who | Responses |
+|---|---|---|
+| `POST /auth/token/` | Any user | 200, 400, 429 |
+| `GET /projects/` | Consultant: own assigned projects | 200, 401, 403 |
+| `POST /timesheets/` | Consultant | 201, 400, 401, 403, 409 |
+| `GET /projects/{id}/timesheets/` | Manager of that project | 200, 401, 403, 404 |
+| `POST /timesheets/{id}/approve/` · `/reject/` | Manager of that project | 200, 400, 401, 403, 404, 409 |
+
+Errors always use one shape: `{"error": {"code": "...", "message": "...", "details": {...}}}`.
 
 ```bash
-# 1. Get a token (throttled to 5 requests a minute)
+# Get a token (limited to 5 requests a minute)
 curl -s -X POST http://127.0.0.1:8000/api/v1/auth/token/ \
   -H "Content-Type: application/json" \
   -d '{"username": "consultant1", "password": "demo-pass-123"}'
-# => {"token": "..."}   copy the value into TOKEN
+
 TOKEN=paste-the-token-here
 
-# 2. Consultant: my assigned projects
+# List my projects
 curl -s http://127.0.0.1:8000/api/v1/projects/ -H "Authorization: Token $TOKEN"
 
-# 3. Consultant: submit a timesheet (project is an id from step 2)
+# Submit a timesheet
 curl -s -X POST http://127.0.0.1:8000/api/v1/timesheets/ \
   -H "Authorization: Token $TOKEN" -H "Content-Type: application/json" \
   -d '{"project": 1, "work_date": "2026-12-04", "hours": "7.5", "description": "Reconciliation"}'
 
-# 4. Project manager (get a token for pm1 the same way): timesheets of a project I manage
+# As pm1 (get a token the same way): list and review
 curl -s "http://127.0.0.1:8000/api/v1/projects/1/timesheets/?status=SUBMITTED" -H "Authorization: Token $PM_TOKEN"
-
-# 5. Project manager: approve, or reject (a comment is required for reject)
 curl -s -X POST http://127.0.0.1:8000/api/v1/timesheets/1/approve/ -H "Authorization: Token $PM_TOKEN"
 curl -s -X POST http://127.0.0.1:8000/api/v1/timesheets/1/reject/ \
-  -H "Authorization: Token $PM_TOKEN" -H "Content-Type: application/json" \
-  -d '{"comment": "Wrong client"}'
+  -H "Authorization: Token $PM_TOKEN" -H "Content-Type: application/json" -d '{"comment": "Wrong client"}'
 ```
 
-| Endpoint | Who | Result codes |
-|---|---|---|
-| `POST /auth/token/` | anyone with valid credentials | 200, 400, 429 |
-| `GET /projects/` | consultant (own assigned projects) | 200, 401, 403 |
-| `POST /timesheets/` | consultant | 201, 400 (shape or rule), 401, 403, 409 (`duplicate_entry`) |
-| `GET /projects/{id}/timesheets/` | the project's manager | 200, 401, 403, 404 |
-| `POST /timesheets/{id}/approve/`, `/reject/` | the project's manager | 200, 400, 401, 403, 404, 409 (`invalid_transition`) |
-
-A Postman collection works the same way: one POST for the token, then a header `Authorization: Token <key>` on the others.
-
-## How the code is organised
+## Project structure
 
 ```
-config/       settings (all secrets from environment variables), urls
-accounts/     custom User with a role, permission helpers, login/logout, admin user pages
-projects/     Project, Assignment, selectors, services, PM and admin pages
-timesheets/   Timesheet, selectors, services (submit, resubmit, approve, reject), consultant pages, seed_demo
-api/          DRF serializers, views, permission classes, error handler (a thin adapter, no rules of its own)
-templates/    base layout, partials, per-app pages
+config/       settings (secrets from environment variables), URLs
+accounts/     custom User with a role, permission helpers, login, admin user pages
+projects/     Project and Assignment models, selectors, services, PM and admin pages
+timesheets/   Timesheet model, selectors, services, consultant pages, seed_demo command
+api/          DRF serializers, views, permissions, error handler (no business rules)
+templates/    page templates
 ```
 
-The one rule that shapes everything: **views (web and API) never contain business rules.** They read through
-`selectors.py` (always scoped to the current user) and write through `services.py`. Services raise
-`PermissionDenied` (the actor may not do this) or `BusinessRuleError(code=...)` (this is not valid right now),
-and each interface maps those to a form error or an HTTP status in one place.
+Views (web and API) contain no business rules. They read through `selectors.py` (always scoped to the current
+user) and write through `services.py`, so a rule is written once and enforced the same way in both interfaces.
 
 ## Key decisions
 
-The full log with reasons is in [CLAUDE.md](CLAUDE.md), section 2 (D1 to D23). The ones that matter most:
+The full decision log (D1 to D23) is in [CLAUDE.md](CLAUDE.md#decision-log).
 
-| Decision | Why |
-|---|---|
-| Custom `User` with one `role`, created before the first migration | Changing the user model later is painful. One role per user keeps rules simple. Alternative: Django Groups. |
-| One timesheet row = one consultant, one project, one day | Far simpler than weekly sheets with lines. Extending to weeks means a `TimesheetPeriod` parent. |
-| Statuses `SUBMITTED`, `APPROVED`, `REJECTED` (no draft) | Less state. A rejected timesheet can be edited and resubmitted; an approved one is locked. |
-| 403 when the role is wrong, 404 when the object is outside the user's scope | A 403 on an object confirms the id exists; a 404 reveals nothing. |
-| Pessimistic locking on review (`select_for_update` in a transaction) | Two managers approving at once must not both succeed. Verified by a threaded test that fails without the lock. |
-| Login required by default (`LoginRequiredMiddleware`) | Fails closed: a forgotten view is protected, not exposed. |
-| API: `TokenAuthentication` only, no session auth | Stateless, no CSRF surface, and a browser session cannot reach the API. |
-| Logging: ids only, to stdout | Never passwords, tokens, typed usernames, descriptions or comments. Tests prove it. |
-| Rules in the database where possible | Hours between 0 and 24, one entry per day, `PROTECT` on foreign keys: they hold even if code is wrong. |
+- **Shared service layer.** The web UI and the API call the same functions, so rules cannot drift apart.
+- **Custom `User` with one `role`**, set up before the first migration (changing it later is painful).
+- **404 for objects outside your scope, 403 for the wrong role.** A 403 would confirm that the id exists.
+- **Login required by default** (`LoginRequiredMiddleware`): a forgotten view is protected, not exposed.
+- **Row locking on review** (`select_for_update`): two simultaneous approvals cannot both succeed.
+- **Rules in the database where possible:** hours 0–24, one entry per consultant/project/day, `PROTECT` on foreign keys.
+- **API uses token auth only:** stateless, no CSRF surface, and a browser session cannot call the API.
+- **Logs contain ids only:** never passwords, tokens, descriptions or comments.
 
 ## Assumptions
 
-- A consultant works on a project only while actively assigned; unassigning is a soft deactivation, so history is kept.
-- Timesheets cannot be dated in the future. Hours are decimals (never floats), 0.01 to 24 per entry.
-- Reject needs a comment (the consultant must know what to fix); approve comment is optional.
-- The firm is small enough that one manager approves a timesheet (no multi-level approval).
+- One timesheet entry = one consultant, one project, one day. No weekly sheets.
+- Statuses are Submitted, Approved and Rejected. A rejected entry can be fixed and resubmitted; an approved one is final.
+- No future dates. Hours are decimals between 0.01 and 24.
+- Rejecting requires a comment; approving does not.
+- One manager approves a timesheet (no multi-level approval).
+- Unassigning a consultant is a soft deactivation, so history is kept.
 
-## Limitations (honest list)
+## Limitations
 
-- **API tokens never expire** and there is one token per user. Fine for a demo, not for a third party.
-- **Throttle counters are per process** (Django's local-memory cache). Several workers would each count separately.
-- **No audit-log table.** There is a who-did-what trail in the logs, but it is plain text, not queryable history.
-- **Logs are plain text** without request-id correlation; behind a proxy the logged client address is the proxy's.
-- **The web UI has no pagination** (the API does). Lists are small in this scope.
-- **Docker image is for demo:** it runs `runserver` with `DEBUG=True` and demo-only secrets in `docker-compose.yml`.
-- No email notifications, no password-reset flow for users (an admin sets a new password), no timesheet export.
-- No browser (end-to-end) tests: the web UI is tested through Django's test client.
+- API tokens never expire.
+- Rate-limit counters are per process (not shared across workers).
+- No audit-log table; the who-did-what trail is in plain-text logs.
+- The web UI has no pagination (the API does).
+- The Docker setup is for demos only (`runserver`, `DEBUG=True`, demo secrets).
+- No email notifications, self-service password reset or export.
 
-## What I would do next for production
+## Production improvements
 
-- Serve with gunicorn behind a reverse proxy with HTTPS; static files through whitenoise or nginx plus `collectstatic`; `DEBUG=False`, real secrets from a secret manager.
-- API for third parties: expiring or rotating tokens or JWT/OAuth2 with scopes, shared rate limiting (Redis), idempotency keys on POSTs, OpenAPI docs, CORS rules, a deprecation policy for `/v1/`.
-- Structured JSON logs with request ids, error tracking, metrics, health endpoint, database backups and a restore drill.
-- CI additions: lint and type checks, coverage gate, dependency and security scan, pinned action versions, an image build and a deploy job.
-- An audit-log model for approvals; indexes chosen from real query plans; read caching if lists grow.
-- Requirement changes I have thought through: multi-level approval (an approval-step model and a service per step), weekly submission (a parent period model), a read-only client role (a new role plus selectors only), locking after payroll (a `locked_at` field checked in every write service).
+- gunicorn behind HTTPS, static files via whitenoise or nginx, `DEBUG=False`, secrets from a secret manager.
+- Expiring tokens or OAuth2/JWT, shared rate limiting (Redis), OpenAPI docs.
+- Structured logs with request ids, error tracking, metrics, backups.
+- CI: linting, coverage, dependency and security scanning, image build and deploy.
+- An audit-log model for approvals.
 
 ## How I built this
 
-I built it in phases (the plan is in [CLAUDE.md](CLAUDE.md)) with an AI assistant (Claude Code) used as a pair-programming
-and teaching partner: it proposed options and wrote code in small steps, and I made the design decisions
-(the D-table above), reviewed every file, and committed each step myself. The tests, the concurrency check and the
-logging assertions were written to prove the rules rather than to raise a coverage number.
+I built it in phases with an AI assistant (Claude Code) as a pair-programming partner. It proposed
+options and wrote code in small steps; I made the design decisions, reviewed every file and committed each step
+myself. The project conventions and decision log are in [CLAUDE.md](CLAUDE.md).
