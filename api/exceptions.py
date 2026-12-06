@@ -2,7 +2,7 @@
 
     {"error": {"code": "...", "message": "...", "details": {...}}}
 
-Status mapping (decision D15, agreed in Phase 6):
+Status mapping (decision D19, agreed in Phase 6):
 
 | Failure                                         | HTTP |
 |-------------------------------------------------|------|

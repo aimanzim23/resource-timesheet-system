@@ -12,8 +12,8 @@ class Project(models.Model):
     code = models.CharField(max_length=20, unique=True)
     description = models.TextField(blank=True)
     # PROTECT: a manager with projects cannot be deleted by accident.
-    # limit_choices_to only filters form dropdowns; the real rule is enforced
-    # in the service layer.
+    # limit_choices_to only filters form dropdowns; ProjectForm restricts the
+    # choice to active PMs (admin CRUD has no service, see D18).
     manager = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.PROTECT,

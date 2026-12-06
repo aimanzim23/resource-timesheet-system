@@ -218,8 +218,8 @@ REST_FRAMEWORK = {
 #   Ids are enough to investigate: look the row up in the database.
 # - Each app logger is named after the module (logging.getLogger(__name__)), so a
 #   line says where it came from: "timesheets.services", "accounts.signals", ...
-# - During `manage.py test` the console handler only prints CRITICAL, so 136 tests
-#   do not flood the terminal. assertLogs still sees everything, because it attaches
+# - During `manage.py test` the console handler only prints CRITICAL, so the test run
+#   does not flood the terminal. assertLogs still sees everything, because it attaches
 #   its own handler to the logger.
 LOG_LEVEL = os.environ.get("DJANGO_LOG_LEVEL", "INFO").upper()
 _TESTING = "test" in sys.argv
