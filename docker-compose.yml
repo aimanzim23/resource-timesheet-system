@@ -1,0 +1,47 @@
+# Runs the whole demo with one command:  docker compose up --build
+# Two containers: a PostgreSQL database and the Django app.
+# The values below are DEMO-ONLY. Never reuse them anywhere real.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: timesheet
+    # A named volume keeps the data when the container is recreated.
+    # `docker compose down -v` deletes it for a fresh start.
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # "Healthy" means Postgres accepts connections. The web service waits for this.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d timesheet"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    # No `ports:` on purpose. Only the web container needs the database, over the
+    # compose network, so it is not exposed to the host (and cannot clash with a
+    # Postgres you already run locally on 5432).
+
+  web:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy   # start only once the database is ready
+    environment:
+      DJANGO_SECRET_KEY: demo-only-not-a-real-secret
+      DJANGO_DEBUG: "True"           # runserver + seed_demo need it; demo only
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      # "db" is the service name above: compose gives containers DNS names.
+      DATABASE_URL: postgres://postgres:postgres@db:5432/timesheet
+    # host:container. Change the host port with WEB_PORT=8001 docker compose up
+    ports:
+      - "${WEB_PORT:-8000}:8000"
+    # Create the tables, load the demo data (safe to repeat), then start the server.
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py seed_demo &&
+             python manage.py runserver 0.0.0.0:8000"
+
+volumes:
+  pgdata:
