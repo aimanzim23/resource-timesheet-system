@@ -1,102 +1,120 @@
 {% extends "base.html" %}
+{% load line %}
 {% block title %}{{ project.code }}{% endblock %}
 {% block content %}
-  <a class="small" href="{% url 'pm_home' %}">&larr; My projects</a>
-  <div class="d-flex align-items-center gap-2 mt-1 mb-3">
+  <a class="back" href="{% url 'pm_home' %}">My projects</a>
+  {# The project's line colour runs under the header: you always know which job this is. #}
+  <div class="project-head">
+    {% include "partials/line_badge.html" with project=project size="lg" %}
     <h1 class="h3 mb-0">{{ project.code }} - {{ project.name }}</h1>
-    {% if project.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Closed</span>{% endif %}
+    {% include "partials/project_status.html" %}
   </div>
 
-  {# ---------- Pending review ---------- #}
-  <div class="card mb-4">
-    <div class="card-header">Pending review ({{ pending|length }})</div>
-    {% if pending %}
-      <table class="table mb-0 align-middle">
-        <thead><tr><th>Date</th><th>Consultant</th><th>Hours</th><th>Description</th><th></th></tr></thead>
-        <tbody>
-          {% for t in pending %}
-            <tr>
-              <td>{{ t.work_date }}</td>
-              <td>{{ t.consultant.get_full_name|default:t.consultant.username }}</td>
-              <td>{{ t.hours }}</td>
-              <td>{{ t.description }}</td>
-              <td class="text-end text-nowrap">
-                {# State changes are POST forms with a CSRF token, never links. #}
-                <form method="post" action="{% url 'timesheet_approve' t.pk %}" class="d-inline">
-                  {% csrf_token %}
-                  <button type="submit" class="btn btn-success btn-sm">Approve</button>
-                </form>
-                <form method="post" action="{% url 'timesheet_reject' t.pk %}" class="d-inline-flex gap-1 ms-2">
-                  {% csrf_token %}
-                  <input type="text" name="comment" class="form-control form-control-sm" placeholder="Reason (required)" required>
-                  <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
-                </form>
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <div class="card-body text-muted">Nothing waiting for review.</div>
-    {% endif %}
+  <div class="stats">
+    {% include "partials/stat.html" with label="Awaiting review" value=pending|total_hours unit="hours" %}
+    {% include "partials/stat.html" with label="Approved" value=reviewed|approved_hours unit="hours" %}
   </div>
 
-  {# ---------- Team ---------- #}
-  <div class="card mb-4">
-    <div class="card-header">Assigned consultants</div>
-    <div class="card-body border-bottom">
-      {% if assign_form.consultant.field.queryset.exists %}
-        <form method="post" action="{% url 'project_assign' project.pk %}" class="d-flex gap-2">
-          {% csrf_token %}
-          {{ assign_form.consultant }}
-          <button type="submit" class="btn btn-primary text-nowrap">Assign</button>
-        </form>
-      {% else %}
-        <span class="text-muted">No more consultants available to assign.</span>
-      {% endif %}
+  <div class="row g-4">
+    <div class="col-lg-8">
+      {# ---------- Pending review ---------- #}
+      <div class="card mb-4">
+        <div class="card-header">Pending review ({{ pending|length }})</div>
+        {% if pending %}
+          <table class="table table-stack mb-0 align-middle">
+            <thead><tr><th>Date</th><th>Consultant</th><th class="num">Hours</th><th>Description</th><th></th></tr></thead>
+            <tbody>
+              {% for t in pending %}
+                <tr>
+                  <td class="text-nowrap" data-label="Date">{{ t.work_date }}</td>
+                  <td data-label="Consultant">{{ t.consultant.get_full_name|default:t.consultant.username }}</td>
+                  <td class="num" data-label="Hours">{{ t.hours }}</td>
+                  <td class="desc" data-label="Description">{{ t.description }}</td>
+                  <td class="actions">
+                    {# State changes are POST forms with a CSRF token, never links. #}
+                    <div class="d-flex flex-wrap justify-content-end gap-2">
+                      <form method="post" action="{% url 'timesheet_approve' t.pk %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-primary btn-sm">Approve</button>
+                      </form>
+                      <form method="post" action="{% url 'timesheet_reject' t.pk %}" class="d-flex gap-1">
+                        {% csrf_token %}
+                        <input type="text" name="comment" class="form-control form-control-sm" placeholder="Reason (required)" aria-label="Reason for rejecting" required>
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Reject</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot><tr><td colspan="2" class="total-label">Hours to review</td><td class="num" data-label="Total"><span>{{ pending|total_hours }}</span></td><td colspan="2"></td></tr></tfoot>
+          </table>
+        {% else %}
+          <div class="card-body text-muted">Nothing waiting for review.</div>
+        {% endif %}
+      </div>
+
+      {# ---------- Reviewed ---------- #}
+      <div class="card">
+        <div class="card-header">Reviewed timesheets</div>
+        {% if reviewed %}
+          <table class="table mb-0">
+            <thead><tr><th>Date</th><th>Consultant</th><th class="num">Hours</th><th>Status</th><th>Comment</th></tr></thead>
+            <tbody>
+              {% for t in reviewed %}
+                <tr>
+                  <td class="text-nowrap">{{ t.work_date }}</td>
+                  <td>{{ t.consultant.get_full_name|default:t.consultant.username }}</td>
+                  <td class="num">{{ t.hours }}</td>
+                  <td>{% include "partials/stamp.html" with kind=t.status|lower label=t.get_status_display %}</td>
+                  <td class="desc">{{ t.review_comment }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+            <tfoot><tr><td colspan="2" class="total-label">Approved hours</td><td class="num"><span>{{ reviewed|approved_hours }}</span></td><td colspan="2"></td></tr></tfoot>
+          </table>
+        {% else %}
+          <div class="card-body text-muted">No reviewed timesheets yet.</div>
+        {% endif %}
+      </div>
     </div>
-    {% if assignments %}
-      <table class="table mb-0 align-middle">
-        <tbody>
-          {% for a in assignments %}
-            <tr>
-              <td>{{ a.consultant.get_full_name|default:a.consultant.username }}</td>
-              <td>{% if a.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Removed</span>{% endif %}</td>
-              <td class="text-end">
-                {% if a.is_active %}
-                  <form method="post" action="{% url 'project_unassign' project.pk a.consultant_id %}">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-outline-secondary btn-sm">Remove</button>
-                  </form>
-                {% endif %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% endif %}
-  </div>
 
-  {# ---------- Reviewed ---------- #}
-  <div class="card">
-    <div class="card-header">Reviewed timesheets</div>
-    {% if reviewed %}
-      <table class="table mb-0">
-        <thead><tr><th>Date</th><th>Consultant</th><th>Hours</th><th>Status</th><th>Comment</th></tr></thead>
-        <tbody>
-          {% for t in reviewed %}
-            <tr>
-              <td>{{ t.work_date }}</td>
-              <td>{{ t.consultant.get_full_name|default:t.consultant.username }}</td>
-              <td>{{ t.hours }}</td>
-              <td><span class="badge text-bg-{% if t.status == 'APPROVED' %}success{% else %}danger{% endif %}">{{ t.get_status_display }}</span></td>
-              <td>{{ t.review_comment }}</td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
-    {% else %}
-      <div class="card-body text-muted">No reviewed timesheets yet.</div>
-    {% endif %}
+    <div class="col-lg-4">
+      {# ---------- Team ---------- #}
+      <div class="card">
+        <div class="card-header">Assigned consultants</div>
+        <div class="card-body border-bottom">
+          {% if assign_form.consultant.field.queryset.exists %}
+            <form method="post" action="{% url 'project_assign' project.pk %}" class="d-flex gap-2">
+              {% csrf_token %}
+              {{ assign_form.consultant }}
+              <button type="submit" class="btn btn-primary text-nowrap">Assign</button>
+            </form>
+          {% else %}
+            <span class="text-muted">No more consultants available to assign.</span>
+          {% endif %}
+        </div>
+        {% if assignments %}
+          <table class="table mb-0 align-middle">
+            <tbody>
+              {% for a in assignments %}
+                <tr>
+                  <td>{{ a.consultant.get_full_name|default:a.consultant.username }}</td>
+                  <td>{% if a.is_active %}{% include "partials/stamp.html" with kind="active" label="Active" %}{% else %}{% include "partials/stamp.html" with kind="closed" label="Removed" %}{% endif %}</td>
+                  <td class="text-end">
+                    {% if a.is_active %}
+                      <form method="post" action="{% url 'project_unassign' project.pk a.consultant_id %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-secondary btn-sm">Remove</button>
+                      </form>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endif %}
+      </div>
+    </div>
   </div>
 {% endblock %}

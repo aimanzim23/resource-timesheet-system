@@ -10,12 +10,12 @@
     <tbody>
       {% for project in projects %}
         <tr>
-          <td>{{ project.code }}</td>
+          <td class="text-nowrap">{% include "partials/line_badge.html" with project=project %} <span class="fw-semibold ms-1">{{ project.code }}</span></td>
           <td>{{ project.name }}</td>
           <td>{{ project.manager.get_full_name|default:project.manager.username }}</td>
           <td>{{ project.start_date }}</td>
           <td>{{ project.end_date|default:"-" }}</td>
-          <td>{% if project.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Closed</span>{% endif %}</td>
+          <td>{% include "partials/project_status.html" %}</td>
           <td class="text-end"><a class="btn btn-sm btn-outline-primary" href="{% url 'project_edit' project.pk %}">Edit</a></td>
         </tr>
       {% empty %}

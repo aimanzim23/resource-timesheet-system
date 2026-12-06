@@ -1,0 +1,147 @@
+/* Timesheets UI: "Soft Workspace". ONE small stylesheet on top of Bootstrap 5.3.
+   A left sidebar for navigation, rounded white cards on a pale ground, a few summary
+   figures at the top of a page, soft status pills. Green is the only accent.
+   Approach: point Bootstrap's own tokens (--bs-*) at ours, then add the few pieces
+   Bootstrap lacks (sidebar shell, stat cards, status pill, project tab). */
+
+:root {
+  --ink: #1c2420;
+  --muted: #5d6a62;        /* 5.4:1 on white */
+  --green: #1f7a34;        /* buttons and links: 5.4:1 with white text */
+  --green-deep: #175c27;
+  --green-tint: #e8f4eb;
+  --ground: #f6f8f6;
+  --panel: #fff;
+  --rule: #e4e9e5;
+  --rule-soft: #eef2ef;
+  --focus: #1a6fd1;
+  --radius: 14px;
+
+  --bs-body-bg: var(--ground);
+  --bs-body-color: var(--ink);
+  --bs-body-font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bs-secondary-color: var(--muted);
+  --bs-border-color: var(--rule);
+  --bs-link-color-rgb: 31, 122, 52;
+  --bs-link-hover-color-rgb: 23, 92, 39;
+  --bs-danger: #b3261e;
+  --bs-danger-rgb: 179, 38, 30;
+}
+
+body { -webkit-font-smoothing: antialiased; }
+h1, .h3, .h4 { font-weight: 700; letter-spacing: -0.02em; }
+a { text-underline-offset: 0.2em; }
+::selection { background: #cfe8d5; }
+html { scrollbar-color: #bccabf transparent; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.btn:focus-visible, .form-control:focus-visible { box-shadow: none; }
+.skip { position: absolute; left: -9999px; }
+.skip:focus { left: 1rem; top: 1rem; z-index: 10; background: var(--panel); padding: .5rem 1rem; border-radius: .5rem; }
+.text-muted { color: var(--muted) !important; }
+
+/* ---- Shell: sidebar + page ------------------------------------------------ */
+.app { display: grid; grid-template-columns: 248px minmax(0, 1fr); min-height: 100vh; }
+.app-bare { display: block; }
+.sidebar { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 1.5rem; padding: 1.25rem; background: var(--panel); border-right: 1px solid var(--rule); }
+.brand { display: flex; align-items: center; gap: .6rem; font-weight: 700; font-size: 1.1rem; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+.brand-mark { width: 1.6rem; height: 1.6rem; border-radius: .5rem; background: var(--green); position: relative; }
+.brand-mark::after { content: ""; position: absolute; inset: .42rem; border: 2px solid #fff; border-radius: 50%; border-right-color: transparent; }
+.sidenav { display: flex; flex-direction: column; gap: .25rem; }
+.sidenav a { padding: .6rem .8rem; border-radius: .65rem; color: var(--muted); font-weight: 600; text-decoration: none; }
+.sidenav a:hover { background: var(--ground); color: var(--ink); }
+.sidenav a[aria-current="page"] { background: var(--green-tint); color: var(--green-deep); }
+.who { margin-top: auto; padding-top: 1rem; border-top: 1px solid var(--rule); }
+.who-name { font-weight: 650; }
+.who-role { color: var(--muted); font-size: .85rem; margin-bottom: .5rem; }
+.logout { padding: 0; border: 0; background: none; color: #b3261e; font-weight: 650; }
+.logout:hover { text-decoration: underline; text-underline-offset: .2em; }
+.page { padding: 2rem 2.25rem 3rem; max-width: 1180px; width: 100%; }
+.app-bare .page { margin: 0 auto; max-width: 440px; padding-top: 12vh; }
+.brand-bare { justify-content: center; margin-bottom: 1.5rem; font-size: 1.25rem; }
+
+@media (max-width: 991.98px) {
+  .app { display: block; }
+  .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .75rem 1rem; border-right: 0; border-bottom: 1px solid var(--rule); }
+  .sidenav { flex-direction: row; order: 3; width: 100%; gap: .25rem; }
+  .sidenav a { padding: .55rem .8rem; min-height: 44px; display: flex; align-items: center; }
+  .who { margin: 0 0 0 auto; padding: 0; border: 0; display: flex; align-items: center; gap: .75rem; }
+  .who-role { display: none; }
+  .who-name { font-size: .9rem; }
+  .who .mb-2, .who-role { margin: 0; }
+  .logout { min-height: 44px; }
+  .page { padding: 1.25rem 1rem 2rem; }
+}
+
+/* ---- Buttons ---------------------------------------------------------------- */
+.btn { --bs-btn-border-radius: .65rem; --bs-btn-font-weight: 600; }
+.btn-primary { --bs-btn-bg: var(--green); --bs-btn-border-color: var(--green); --bs-btn-hover-bg: var(--green-deep); --bs-btn-hover-border-color: var(--green-deep); --bs-btn-active-bg: var(--green-deep); --bs-btn-active-border-color: var(--green-deep); --bs-btn-disabled-bg: var(--green); --bs-btn-disabled-border-color: var(--green); }
+.btn-outline-primary, .btn-outline-secondary, .btn-outline-dark { --bs-btn-color: var(--ink); --bs-btn-border-color: var(--rule); --bs-btn-bg: var(--panel); --bs-btn-hover-color: var(--ink); --bs-btn-hover-bg: var(--ground); --bs-btn-hover-border-color: #c9d3cc; --bs-btn-active-color: var(--ink); --bs-btn-active-bg: var(--rule-soft); --bs-btn-active-border-color: #c9d3cc; }
+.btn-dark { --bs-btn-bg: var(--green); --bs-btn-border-color: var(--green); --bs-btn-hover-bg: var(--green-deep); --bs-btn-hover-border-color: var(--green-deep); }
+.btn-link { --bs-btn-color: var(--green); --bs-btn-hover-color: var(--green-deep); }
+.btn-outline-danger { --bs-btn-color: #b3261e; --bs-btn-border-color: #e3b7b3; --bs-btn-bg: var(--panel); --bs-btn-hover-bg: #b3261e; --bs-btn-hover-border-color: #b3261e; }
+
+/* ---- Summary figures (stat cards) ------------------------------------------- */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+.stat { padding: 1.1rem 1.25rem; background: var(--panel); border: 1px solid var(--rule); border-radius: var(--radius); }
+.stat-label { color: var(--muted); font-size: .9rem; }
+.stat-value { margin-top: .25rem; font-size: 2rem; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.stat-unit { font-size: 1rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+
+/* ---- Cards and tables --------------------------------------------------------- */
+.card { --bs-card-bg: var(--panel); --bs-card-border-color: var(--rule); --bs-card-border-radius: var(--radius); --bs-card-inner-border-radius: calc(var(--radius) - 1px); --bs-card-cap-bg: var(--panel); --bs-card-cap-padding-x: 1.25rem; --bs-card-cap-padding-y: 1rem; overflow-x: auto; }
+.card-header { font-weight: 700; font-size: 1.05rem; border-bottom: 0; }
+.table { --bs-table-bg: transparent; --bs-table-border-color: var(--rule-soft); --bs-table-hover-bg: #f9fbf9; margin: 0; }
+.table > thead th { padding: .65rem 1.25rem; background: var(--ground); border-bottom: 1px solid var(--rule); border-top: 1px solid var(--rule); color: var(--muted); font-size: .85rem; font-weight: 600; }
+.table > :not(thead):not(tfoot) td { padding: .9rem 1.25rem; vertical-align: middle; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.desc { min-width: 9rem; max-width: 65ch; }
+.table > tfoot td { padding: .75rem 1.25rem; border-top: 1px solid var(--rule); border-bottom: 0; background: var(--ground); font-weight: 700; }
+.table > tfoot .total-label { color: var(--muted); font-weight: 600; font-size: .85rem; }
+
+/* On a phone, a table whose rows hold actions becomes one block per row (opt in with
+   class="table-stack" and a data-label on each cell), so Approve/Reject never scroll away. */
+@media (max-width: 767.98px) {
+  .table-stack thead { display: none; }
+  .table-stack, .table-stack tbody, .table-stack tfoot, .table-stack tr, .table-stack td { display: block; }
+  .table-stack tr { padding: .75rem 1.25rem; border-top: 1px solid var(--rule-soft); }
+  .table-stack td { display: flex; gap: 1rem; justify-content: space-between; padding: .25rem 0 !important; border: 0 !important; text-align: right; background: transparent !important; }
+  .table-stack td:empty { display: none; }
+  .table-stack td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .85rem; font-weight: 600; text-align: left; }
+  .table-stack td.desc { max-width: none; }
+  .table-stack td.actions { display: block; padding-top: .75rem !important; }
+  .table-stack td.actions .d-flex { justify-content: flex-start !important; }
+  .table-stack tfoot tr { background: var(--ground); }
+}
+
+/* ---- Forms -------------------------------------------------------------------- */
+.form-label { font-weight: 600; font-size: .9rem; }
+.form-control, .form-select { border-radius: .65rem; border-color: #c9d3cc; background-color: var(--panel); }
+.form-control::placeholder { color: var(--muted); opacity: 1; }
+.form-control:focus, .form-select:focus { border-color: var(--green); box-shadow: 0 0 0 .2rem rgb(26 111 209 / .3); }
+.form-check-input:checked { background-color: var(--green); border-color: var(--green); }
+.alert { border-radius: .75rem; }
+
+/* ---- Project tab (the code) and page header ------------------------------------ */
+.line-badge { display: inline-block; min-width: 2.6rem; padding: .1rem .5rem; border-radius: .5rem; color: var(--green-deep); background: var(--green-tint); font: 700 .72rem/1.5 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .04em; text-align: center; vertical-align: middle; }
+.line-badge.lg { padding: .25rem .65rem; font-size: .9rem; }
+.project-head { display: flex; align-items: center; gap: .75rem 1rem; flex-wrap: wrap; margin: .5rem 0 1.5rem; }
+.back { display: inline-flex; align-items: center; gap: .4rem; color: var(--muted); font-weight: 600; font-size: .9rem; text-decoration: none; }
+.back:hover { color: var(--ink); }
+.back::before { content: ""; width: .45em; height: .45em; border-left: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); }
+
+/* ---- Status pill: dot + text, soft tint (never colour alone) -------------------- */
+.stamp { display: inline-flex; align-items: center; gap: .4rem; padding: .15rem .65rem; border-radius: 999px; background: var(--rule-soft); color: var(--muted); font-size: .8rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.stamp::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: currentColor; }
+.stamp-submitted { background: #fff3d6; color: #7a5200; }
+.stamp-approved, .stamp-active { background: var(--green-tint); color: #175c27; }
+.stamp-rejected { background: #fdeceb; color: #a1231c; }
+.stamp-closed, .stamp-inactive { background: var(--rule-soft); color: var(--muted); }
+.count { display: inline-block; min-width: 1.6rem; padding: .05rem .5rem; border-radius: 999px; background: var(--green); color: #fff; font-weight: 700; font-size: .8rem; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---- Admin dashboard rows --------------------------------------------------------- */
+.panel-row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; flex-wrap: wrap; padding: 1.25rem; }
+.panel-row + .panel-row { border-top: 1px solid var(--rule-soft); }
+.panel-row h2 { font-size: 1.05rem; font-weight: 650; margin: 0 0 .15rem; }
+.panel-row p { margin: 0; max-width: 65ch; }
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

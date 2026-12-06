@@ -5,7 +5,7 @@
     <h1 class="h3 mb-0">Users</h1>
     <a class="btn btn-primary" href="{% url 'user_create' %}">New user</a>
   </div>
-  <div class="mb-3 d-flex gap-2">
+  <div class="mb-3 d-flex flex-wrap gap-2">
     <a class="btn btn-sm {% if not selected_role %}btn-dark{% else %}btn-outline-dark{% endif %}" href="{% url 'manage_users' %}">All</a>
     {% for value, label in roles %}
       <a class="btn btn-sm {% if selected_role == value %}btn-dark{% else %}btn-outline-dark{% endif %}" href="?role={{ value }}">{{ label }}</a>
@@ -16,11 +16,11 @@
     <tbody>
       {% for u in users %}
         <tr>
-          <td>{{ u.username }}</td>
+          <td class="fw-semibold">{{ u.username }}</td>
           <td>{{ u.get_full_name|default:"-" }}</td>
           <td>{{ u.email|default:"-" }}</td>
           <td>{{ u.get_role_display }}</td>
-          <td>{% if u.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+          <td>{% if u.is_active %}{% include "partials/stamp.html" with kind="active" label="Active" %}{% else %}{% include "partials/stamp.html" with kind="inactive" label="Inactive" %}{% endif %}</td>
           <td class="text-end text-nowrap">
             <a class="btn btn-sm btn-outline-primary" href="{% url 'user_edit' u.pk %}">Edit</a>
             <a class="btn btn-sm btn-outline-secondary" href="{% url 'user_password' u.pk %}">Set password</a>

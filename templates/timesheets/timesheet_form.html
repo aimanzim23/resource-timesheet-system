@@ -3,7 +3,7 @@
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-md-7 col-lg-6">
-    <div class="card shadow-sm"><div class="card-body">
+    <div class="card"><div class="card-body">
       <h1 class="h4 mb-3">{% if timesheet %}Resubmit timesheet{% else %}Submit timesheet{% endif %}</h1>
       {% if timesheet %}
         <div class="alert alert-warning"><strong>Rejected:</strong> {{ timesheet.review_comment }}</div>

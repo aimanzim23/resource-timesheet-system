@@ -8,10 +8,10 @@
       <tbody>
         {% for project in projects %}
           <tr>
-            <td>{{ project.code }}</td>
+            <td class="text-nowrap">{% include "partials/line_badge.html" with project=project %} <span class="fw-semibold ms-1">{{ project.code }}</span></td>
             <td>{{ project.name }}</td>
-            <td>{% if project.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Closed</span>{% endif %}</td>
-            <td>{% if project.pending_count %}<span class="badge text-bg-warning">{{ project.pending_count }}</span>{% else %}0{% endif %}</td>
+            <td>{% include "partials/project_status.html" %}</td>
+            <td>{% if project.pending_count %}<span class="count">{{ project.pending_count }}</span>{% else %}0{% endif %}</td>
             <td class="text-end"><a class="btn btn-sm btn-primary" href="{% url 'project_detail' project.pk %}">Open</a></td>
           </tr>
         {% endfor %}
