@@ -170,10 +170,10 @@ The full decision log (D1 to D23) is in [CLAUDE.md](CLAUDE.md#decision-log).
 ## Production improvements
 
 - gunicorn behind HTTPS, static files via whitenoise or nginx, `DEBUG=False`, secrets from a secret manager.
-- Expiring tokens or OAuth2/JWT, shared rate limiting (Redis), OpenAPI docs.
+- Expiring tokens or OAuth2/JWT, shared rate limiting (Redis).
+- Interactive API docs: an OpenAPI schema and Swagger UI with drf-spectacular (`@extend_schema` on the custom `APIView`s).
 - Structured logs with request ids, error tracking, metrics, backups.
 - CI: linting, coverage, dependency and security scanning, image build and deploy.
-- An audit-log model for approvals.
 
 ## How I built this
 
