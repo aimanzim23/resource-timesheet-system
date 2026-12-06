@@ -2,7 +2,7 @@
 
     {"error": {"code": "...", "message": "...", "details": {...}}}
 
-Status mapping (decision D19, agreed in Phase 6):
+Status mapping (decision D19):
 
 | Failure                                         | HTTP |
 |-------------------------------------------------|------|
@@ -17,7 +17,7 @@ Status mapping (decision D19, agreed in Phase 6):
 in the wrong state: already_assigned, duplicate_entry, invalid_transition.
 Every other BusinessRuleError (not_assigned, future_date, project_inactive,
 comment_required, ...) is a 400: the request itself is not acceptable.
-422 was considered and rejected: 400/409 are more common and easier to explain.
+422 was considered and rejected: 400/409 are more common and what most clients expect.
 
 Unexpected errors are NOT handled here (we return None): Django answers 500
 without leaking details, and logging records the traceback.

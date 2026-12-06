@@ -275,7 +275,7 @@ class ReviewViewTests(TimesheetTestBase):
         self.assertEqual(self.status(), Timesheet.Status.SUBMITTED)
 
     def test_pm_cannot_review_another_pms_timesheet(self):
-        """The Phase 7 headline test: expects 404 per D11 (outside their scope)."""
+        """Another PM's timesheet is outside the reviewer's scope: 404, not 403 (D11)."""
         self.client.force_login(self.other_pm)
         for url in (self.approve_url, self.reject_url):
             self.assertEqual(self.client.post(url, {"comment": "x"}).status_code, 404)

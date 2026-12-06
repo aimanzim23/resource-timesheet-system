@@ -177,7 +177,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MESSAGE_TAGS = {message_constants.ERROR: "danger"}
 
 
-# --- REST API (Phase 6) --------------------------------------------------------
+# --- REST API --------------------------------------------------------------------
 # Decisions (see api/ for the code):
 # - TokenAuthentication ONLY. No SessionAuthentication: the API is stateless and
 #   has no cookies, so CSRF does not apply and a browser session can never
@@ -207,7 +207,7 @@ REST_FRAMEWORK = {
 }
 
 
-# --- Logging (Phase 8) -----------------------------------------------------------
+# --- Logging -----------------------------------------------------------------------
 # Decisions:
 # - Log to stdout (the console handler) and let the platform collect it. That is
 #   the 12-factor way: the app does not manage log files or rotation.

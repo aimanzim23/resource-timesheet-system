@@ -155,7 +155,7 @@ def resubmit_timesheet(*, timesheet, consultant, project, work_date, hours, desc
 # reviewer. select_for_update() inside transaction.atomic() locks the row; the
 # second request waits, re-reads the row, sees it is no longer SUBMITTED and
 # fails cleanly. Chosen over optimistic locking (compare-and-set / version
-# column) because it is simpler to explain and review contention is low.
+# column) because it is simpler to reason about and review contention is low.
 # Note: SQLite ignores select_for_update; the real lock needs PostgreSQL.
 
 def _review(*, timesheet, reviewer, new_status, comment):
