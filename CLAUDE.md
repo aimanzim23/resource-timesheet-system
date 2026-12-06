@@ -65,6 +65,8 @@ These are recommendations. Aiman confirms or changes each one and records it in 
 | D18 | Phase 5 admin CRUD | Validation lives in forms (shape + integrity), not in `create_project`/`update_project` services. Admin dashboard shows links only (no counts) so `accounts` never imports `projects`. | Admin CRUD has no business workflow beyond integrity; a service would be a pass-through. `limit_choices_to` is enforced by ModelForms (incl. Django admin) but not by direct ORM calls; no cross-table DB check exists. |
 | D19 | API errors | One handler, one body `{"error": {"code","message","details"}}`. 400 bad shape or broken rule; 409 for state conflicts (`already_assigned`, `duplicate_entry`, `invalid_transition`); 401/403/404/429 as usual. 422 rejected. | See `api/exceptions.py`. |
 | D20 | API auth and scoping | `TokenAuthentication` only (no SessionAuthentication: stateless, no CSRF, a browser session cannot open the API). Token endpoint throttled 5/min. Submit input accepts only the caller's assigned project ids, so unassigned and nonexistent ids give the same error (no existence oracle); the service still enforces the rules. | Limits: tokens never expire; throttle counters are per process (use Redis in production). |
+| D21 | CI | GitHub Actions on push to main and on PRs: Postgres 17 service, `check`, `makemigrations --check`, `test`, then a `seed_demo --force` smoke test. Read-only token permissions; newer pushes cancel older runs. | Tests run on the production database engine, so the row-lock concurrency test runs instead of skipping. Catches a forgotten migration. Production additions: lint, coverage gate, dependency/security scan, pinned action SHAs, build and deploy jobs. |
+| D22 | Logging | stdout only, level from `DJANGO_LOG_LEVEL`. Ids only (user, timesheet, project): never passwords, tokens, usernames typed at login, descriptions or review comments. WARNING for permission denials and failed logins (client address only). Tests prove what is logged and what is not. | 12-factor: the platform collects stdout. Ids are enough to investigate. Limits: plain text not JSON, no request-id correlation, REMOTE_ADDR is the proxy's address behind a proxy. |
 
 ---
 
@@ -120,7 +122,7 @@ Time budget totals about 9.5h, which leaves slack under the 10h cap.
 | 5 | Slice: admin manages users and projects | 0.5h | | ☑ |
 | 6 | REST API | 1.25h | | ☑ |
 | 7 | Tests | 1h | | ☑ |
-| 8 | CI, logging, sample data | 0.5h | | ☐ |
+| 8 | CI, logging, sample data | 0.5h | | ☑ |
 | 9 | README, diagram, final read-through | 1h | | ☐ |
 
 ---

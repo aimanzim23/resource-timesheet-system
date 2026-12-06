@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/5.2/ref/settings/
 """
 
 import os
+import sys
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
@@ -164,6 +165,8 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
 STATIC_URL = 'static/'
+# Project-level static files (our one stylesheet lives in static/css/app.css).
+STATICFILES_DIRS = [BASE_DIR / 'static']
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -201,4 +204,44 @@ REST_FRAMEWORK = {
         "token": "5/min",  # the login-like endpoint: slows password guessing
     },
     "EXCEPTION_HANDLER": "api.exceptions.api_exception_handler",
+}
+
+
+# --- Logging (Phase 8) -----------------------------------------------------------
+# Decisions:
+# - Log to stdout (the console handler) and let the platform collect it. That is
+#   the 12-factor way: the app does not manage log files or rotation.
+# - Level comes from DJANGO_LOG_LEVEL (default INFO). DEBUG in production would be
+#   too noisy; WARNING would hide the audit trail of who approved what.
+# - Messages carry IDS ONLY (user_id, timesheet_id, project_id). Never passwords,
+#   tokens, usernames typed at login, timesheet descriptions or review comments.
+#   Ids are enough to investigate: look the row up in the database.
+# - Each app logger is named after the module (logging.getLogger(__name__)), so a
+#   line says where it came from: "timesheets.services", "accounts.signals", ...
+# - During `manage.py test` the console handler only prints CRITICAL, so 136 tests
+#   do not flood the terminal. assertLogs still sees everything, because it attaches
+#   its own handler to the logger.
+LOG_LEVEL = os.environ.get("DJANGO_LOG_LEVEL", "INFO").upper()
+_TESTING = "test" in sys.argv
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": "standard",
+            "level": "CRITICAL" if _TESTING else "DEBUG",
+        },
+    },
+    "loggers": {
+        app: {"handlers": ["console"], "level": LOG_LEVEL, "propagate": False}
+        for app in ("accounts", "projects", "timesheets", "api")
+    },
+    # Everything else (Django itself, libraries): warnings and errors only.
+    # django.request logs every 4xx/5xx with the path, e.g. 403s and 404s.
+    "root": {"handlers": ["console"], "level": "WARNING"},
 }

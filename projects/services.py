@@ -8,6 +8,8 @@ The views also scope their lookups (404 for objects outside the user's scope);
 the checks here are the second layer, so the rules hold even if a view forgets.
 """
 
+import logging
+
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 
@@ -15,6 +17,8 @@ from accounts import permissions
 from config.exceptions import BusinessRuleError
 
 from .models import Assignment
+
+logger = logging.getLogger(__name__)
 
 
 def assign_consultant(*, project, consultant, by):
@@ -27,6 +31,9 @@ def assign_consultant(*, project, consultant, by):
     because (project, consultant) is unique.
     """
     if not permissions.can_manage_project(by, project):
+        logger.warning(
+            "permission denied: action=assign user_id=%s project_id=%s", by.pk, project.pk
+        )
         raise PermissionDenied("You do not manage this project.")
     if not project.is_active:
         raise BusinessRuleError("This project is not active.", code="project_inactive")
@@ -51,6 +58,10 @@ def assign_consultant(*, project, consultant, by):
                 )
             assignment.is_active = True
             assignment.save(update_fields=["is_active"])
+    logger.info(
+        "consultant assigned: project_id=%s consultant_id=%s by_id=%s",
+        project.pk, consultant.pk, by.pk,
+    )
     return assignment
 
 
@@ -63,6 +74,9 @@ def unassign_consultant(*, project, consultant, by):
     assignment).
     """
     if not permissions.can_manage_project(by, project):
+        logger.warning(
+            "permission denied: action=unassign user_id=%s project_id=%s", by.pk, project.pk
+        )
         raise PermissionDenied("You do not manage this project.")
 
     updated = Assignment.objects.filter(
@@ -73,3 +87,7 @@ def unassign_consultant(*, project, consultant, by):
             "This consultant is not actively assigned to the project.",
             code="not_assigned",
         )
+    logger.info(
+        "consultant unassigned: project_id=%s consultant_id=%s by_id=%s",
+        project.pk, consultant.pk, by.pk,
+    )

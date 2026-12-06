@@ -1,0 +1,74 @@
+# Continuous integration: runs on every push to main and on every pull request.
+# It answers one question automatically: "does this commit still work?"
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: the workflow can only read the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the older run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # A real PostgreSQL next to the job. Decision: test on the same database
+    # engine as production. SQLite ignores select_for_update(), so on SQLite the
+    # concurrent-approval test would be skipped and the locking guarantee unproven.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: timesheet
+        ports:
+          - 5432:5432
+        # Do not start the steps until the database accepts connections.
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    # Settings come from the environment (12-factor). These values are throwaway
+    # CI-only values, not real secrets: the database lives and dies with the job.
+    env:
+      DJANGO_SECRET_KEY: ci-only-not-a-real-secret
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/timesheet
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip # reuse downloaded packages between runs
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Django system checks
+        run: python manage.py check
+
+      # Fails if someone changed a model but forgot to commit the migration.
+      - name: Migrations are up to date
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        run: python manage.py test
+
+      # The seed command must keep working on a real, empty database.
+      - name: Seed command smoke test
+        run: |
+          python manage.py migrate --noinput
+          python manage.py seed_demo --force
