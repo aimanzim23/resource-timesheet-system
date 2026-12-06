@@ -64,6 +64,7 @@ Open http://127.0.0.1:8000.
 
 ```bash
 python manage.py test           # 143 tests
+docker compose exec web python manage.py test   # or inside Docker (while it runs), on PostgreSQL
 ```
 
 On PostgreSQL the row-locking concurrency test really runs; on SQLite it is skipped (SQLite has no row locks).
