@@ -6,7 +6,12 @@ and a separate REST API, and **both use the same business-logic layer**.
 
 **Stack:** Python 3.12 · Django 5.2 · Django REST Framework 3.18 · PostgreSQL (SQLite fallback) · Bootstrap 5
 
-**Architecture diagram:** provided with the submission, separately from this repository.
+## Architecture
+
+![Architecture diagram: the template web UI and the REST API are two separate paths into one shared domain layer](docs/architecture.drawio.svg)
+
+The diagram is editable in
+[draw.io](https://app.diagrams.net) (`docs/architecture.drawio.svg`).
 
 ## Quick start
 
@@ -62,35 +67,35 @@ CI (GitHub Actions) runs the full suite on PostgreSQL 17 on every push.
 
 Password for all: **`demo-pass-123`** (demo only).
 
-| Username | Role | Notes |
-|---|---|---|
-| `admin1` | Administrator | |
-| `pm1` | Project Manager | Manages AUD-IRONBANK and BOOK-WINTERFELL |
-| `pm2` | Project Manager | Manages TAX-LANNISTER |
-| `consultant1`, `consultant2`, `consultant3` | Consultant | Assigned to different projects |
+| Username                                    | Role            | Notes                                    |
+| ------------------------------------------- | --------------- | ---------------------------------------- |
+| `admin1`                                    | Administrator   |                                          |
+| `pm1`                                       | Project Manager | Manages AUD-IRONBANK and BOOK-WINTERFELL |
+| `pm2`                                       | Project Manager | Manages TAX-LANNISTER                    |
+| `consultant1`, `consultant2`, `consultant3` | Consultant      | Assigned to different projects           |
 
 **Try it:** log in as `consultant1` and submit hours → log in as `pm1` and approve or reject them
 (rejecting needs a comment) → back as `consultant1`, fix and resubmit. As `pm2`, opening a `pm1` project returns 404.
 
 ## Features
 
-| Role | Can do |
-|---|---|
-| Administrator | Create and edit users and projects, reset passwords, close or reopen projects |
-| Project Manager | See own projects, assign or remove consultants, review timesheets (approve / reject) |
-| Consultant | See assigned projects, submit timesheets, track their status, fix and resubmit rejected ones |
+| Role            | Can do                                                                                       |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| Administrator   | Create and edit users and projects, reset passwords, close or reopen projects                |
+| Project Manager | See own projects, assign or remove consultants, review timesheets (approve / reject)         |
+| Consultant      | See assigned projects, submit timesheets, track their status, fix and resubmit rejected ones |
 
 ## REST API
 
 Base path `/api/v1/`. Authenticate with a token in the `Authorization: Token <key>` header.
 
-| Method and path | Who | Responses |
-|---|---|---|
-| `POST /auth/token/` | Any user | 200, 400, 429 |
-| `GET /projects/` | Consultant: own assigned projects | 200, 401, 403 |
-| `POST /timesheets/` | Consultant | 201, 400, 401, 403, 409 |
-| `GET /projects/{id}/timesheets/` | Manager of that project | 200, 401, 403, 404 |
-| `POST /timesheets/{id}/approve/` · `/reject/` | Manager of that project | 200, 400, 401, 403, 404, 409 |
+| Method and path                               | Who                               | Responses                    |
+| --------------------------------------------- | --------------------------------- | ---------------------------- |
+| `POST /auth/token/`                           | Any user                          | 200, 400, 429                |
+| `GET /projects/`                              | Consultant: own assigned projects | 200, 401, 403                |
+| `POST /timesheets/`                           | Consultant                        | 201, 400, 401, 403, 409      |
+| `GET /projects/{id}/timesheets/`              | Manager of that project           | 200, 401, 403, 404           |
+| `POST /timesheets/{id}/approve/` · `/reject/` | Manager of that project           | 200, 400, 401, 403, 404, 409 |
 
 Errors always use one shape: `{"error": {"code": "...", "message": "...", "details": {...}}}`.
 
