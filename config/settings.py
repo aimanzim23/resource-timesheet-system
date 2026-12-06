@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     # Third party
     'rest_framework',
+    'rest_framework.authtoken',
     # Local apps
     'accounts',
     'projects',
@@ -171,3 +172,33 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Bootstrap has no "alert-error"; its red alert is "alert-danger".
 MESSAGE_TAGS = {message_constants.ERROR: "danger"}
+
+
+# --- REST API (Phase 6) --------------------------------------------------------
+# Decisions (see api/ for the code):
+# - TokenAuthentication ONLY. No SessionAuthentication: the API is stateless and
+#   has no cookies, so CSRF does not apply and a browser session can never
+#   authenticate an API call by accident. Limits: tokens do not expire and are
+#   stored in the database; production path is JWT/OAuth2 with expiry + rotation.
+# - IsAuthenticated by default (fail closed); each view adds its role check.
+# - JSON in, JSON out only (no browsable HTML API).
+# - Throttling is per client and cached per process. With several gunicorn
+#   workers each keeps its own counter; a shared cache (Redis) fixes that.
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
+    "PAGE_SIZE": 20,
+    "DEFAULT_THROTTLE_CLASSES": [
+        "rest_framework.throttling.AnonRateThrottle",
+        "rest_framework.throttling.UserRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "anon": "20/min",
+        "user": "100/min",
+        "token": "5/min",  # the login-like endpoint: slows password guessing
+    },
+    "EXCEPTION_HANDLER": "api.exceptions.api_exception_handler",
+}
