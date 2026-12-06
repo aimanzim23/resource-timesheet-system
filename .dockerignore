@@ -1,5 +1,5 @@
 # Files that must not be copied into the image (COPY . . would otherwise include them).
-# Smaller image, faster builds, and no secrets or private notes inside it.
+# Smaller image, faster builds, and no secrets inside it.
 .git
 .github
 .venv
@@ -8,9 +8,7 @@ __pycache__
 .env
 db.sqlite3
 .DS_Store
-# Private study notes
-CLAUDE.md
-STUDY_GUIDE.md
-DEMO.md
-INTERVIEW_QA.md
-PHASE1_NOTES.md
+# Documentation and local notes are not needed at runtime.
+*.md
+docs/
+.impeccable/
